@@ -1,6 +1,6 @@
 Package: plankcompare
 Title: Compare Files and Save Portable HTML Reviews
-Version: 0.1.1
+Version: 0.1.2
 Authors@R: person("Joseph", "Miller", role = c("aut", "cre"), email = "jossammil@gmail.com")
 Description: Compare two tables by shared keys or row position and review
     differences in text files. Inspect changes to values, types, and structure.

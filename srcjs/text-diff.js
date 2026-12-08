@@ -86,3 +86,25 @@ export function diffText(oldText, newText, { context = 3 } = {}) {
   });
   return { lines, added, removed, hunks };
 }
+
+/** Align changed lines for the two-column view, with a blank cell for an unpaired line. */
+export function splitLines(lines) {
+  const pairs = [];
+  for (let index = 0; index < lines.length;) {
+    const line = lines[index];
+    if (line.type === 'eq') {
+      pairs.push([line, line]);
+      index++;
+      continue;
+    }
+    const left = [], right = [];
+    while (index < lines.length && lines[index].type !== 'eq') {
+      const changed = lines[index++];
+      (changed.type === 'del' ? left : right).push(changed);
+    }
+    for (let row = 0; row < Math.max(left.length, right.length); row++) {
+      pairs.push([left[row], right[row]]);
+    }
+  }
+  return pairs;
+}

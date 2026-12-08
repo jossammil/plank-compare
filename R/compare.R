@@ -116,8 +116,8 @@ plank_compare <- function(original, revised, by = NULL, file = NULL,
   }
   context <- V8::v8()
   context$source(app_asset("engine.js"))
-  left <- read_plank_input(original, context, original_sheet, mode, "Original")
-  right <- read_plank_input(revised, context, revised_sheet, mode, "Revised")
+  left <- read_plank_input(original, context, original_sheet, mode, "File 1")
+  right <- read_plank_input(revised, context, revised_sheet, mode, "File 2")
   if (left$mode != right$mode) stop("Choose two tables or two text files.", call. = FALSE)
   mode <- left$mode
   keys <- if (mode == "text") character() else by

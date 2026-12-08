@@ -1,9 +1,13 @@
 import { compare, compareText, decode, encode, suggestKey } from './engine.js';
 import { compareColumns } from './table-diff.js';
 import { openFile } from './import.js';
+import { setupPlankPreview } from './plank-preview.js';
+import { asText, diffTable, issueTable, lineTable, previewValue, textDiffTable } from './preview-data.js';
+import { splitLines } from './text-diff.js';
 
 const $ = id => document.getElementById(id);
 const shell = document.documentElement.cloneNode(true);
+const openPlank = setupPlankPreview();
 const sources = [null, null];
 const selected = ['', ''];
 const pending = [0, 0];
@@ -19,6 +23,7 @@ let keys = embedded?.keys ?? [];
 let filter = 'all';
 let page = 0;
 let kind = embedded?.mode ?? 'table';
+let textLayout = embedded?.layout === 'unified' ? 'unified' : 'split';
 let result;
 let input;
 
@@ -29,17 +34,24 @@ function h(tag, text, attrs = {}) {
   return element;
 }
 
+function darkTheme() {
+  return document.documentElement.dataset.theme === 'terminal';
+}
+
 function applyTheme(theme) {
-  const selectedTheme = theme === 'terminal' ? 'terminal' : 'light';
-  $('theme').value = selectedTheme;
-  document.documentElement.dataset.theme = selectedTheme;
+  const dark = theme === 'terminal';
+  const description = dark ? 'Switch to light theme' : 'Switch to dark theme';
+  document.documentElement.dataset.theme = dark ? 'terminal' : 'light';
+  $('theme').textContent = dark ? '☀︎' : '☾';
+  $('theme').setAttribute('aria-label', description);
+  $('theme').title = description;
 }
 try { applyTheme(themeStorage?.getItem('plank-compare-theme')); } catch { applyTheme('light'); }
-$('theme').addEventListener('change', event => {
-  const theme = event.currentTarget.value;
+$('theme').onclick = () => {
+  const theme = darkTheme() ? 'light' : 'terminal';
   applyTheme(theme);
   try { themeStorage?.setItem('plank-compare-theme', theme); } catch { /* optional preference */ }
-});
+};
 
 function fromPayload(label, data) {
   if (typeof data === 'string') return { name: label.name, text: data };
@@ -55,7 +67,7 @@ function demo(name, raw) {
   return fromPayload({ name, sheet: 'Example table' }, data);
 }
 
-function putSource(side) {
+function putSource(side, expandPreview = false) {
   const source = sources[side];
   const label = locked ? embedded.labels[side] : null;
   const select = $('sheet-' + side);
@@ -66,6 +78,65 @@ function putSource(side) {
   select.disabled = locked;
   $('sheet-label-' + side).hidden = !sheets.length || !/\.xls[mx]$/i.test(label?.name ?? source?.name ?? '');
   $('file-' + side).closest('label').hidden = locked;
+  paintPreview(side, expandPreview);
+}
+
+function paintPreview(side, expand) {
+  const source = sources[side];
+  const panel = $('preview-' + side);
+  const isText = !source?.sheets;
+  panel.replaceChildren();
+  panel.hidden = locked || !source;
+  panel.open = expand && !panel.hidden;
+  if (panel.hidden) return;
+
+  let table;
+  try {
+    table = isText ? lineTable(source.text, 5) : source.get(selected[side]);
+  } catch (error) {
+    panel.append(h('summary', 'Preview'), h('p', error.message, { class: 'note' }));
+    return;
+  }
+  const visibleRows = table.rows.slice(0, 5);
+  const visibleColumns = table.columns.slice(0, 12);
+  const count = isText ? `first ${table.rows.length.toLocaleString()} ${table.rows.length === 1 ? 'line' : 'lines'}` :
+    `${table.rows.length.toLocaleString()} rows × ${table.columns.length.toLocaleString()} columns`;
+  const open = h('button', 'Open in Plank', { type: 'button', class: 'plank-button', 'aria-label': `Open File ${side + 1} in Plank` });
+  const title = `File ${side + 1} · ${source.name}` +
+    (/\.xls[mx]$/i.test(source.name) && selected[side] ? ' · ' + selected[side] : '');
+  open.disabled = !table.columns.length;
+  open.onclick = () => { openPlank(isText ? lineTable(source.text) : table, title, darkTheme()); };
+  const tools = h('div', null, { class: 'preview-actions' });
+  const cut = [
+    table.rows.length > visibleRows.length ? `First ${visibleRows.length} ${isText ? 'lines' : 'rows'}` : '',
+    visibleColumns.length < table.columns.length ? `First ${visibleColumns.length} columns` : '',
+  ].filter(Boolean);
+  if (cut.length) tools.append(h('span', cut.join(' · '), { class: 'note' }));
+  tools.append(open);
+  panel.append(h('summary', 'Preview · ' + count), tools);
+  if (!visibleColumns.length) return;
+
+  const grid = h('div', null, { class: 'preview-grid', role: 'region', 'aria-label': `File ${side + 1} preview`, tabindex: '0' });
+  const node = h('table');
+  const head = h('thead');
+  const headings = h('tr');
+  if (!isText) headings.append(h('th', 'Row', { scope: 'col' }));
+  headings.append(...visibleColumns.map(name => h('th', name, { scope: 'col' })));
+  head.append(headings);
+  const body = h('tbody');
+  visibleRows.forEach((row, index) => {
+    const position = h('tr');
+    if (!isText) position.append(h('th', table.numbers[index], { scope: 'row', class: 'preview-row' }));
+    row.slice(0, visibleColumns.length).forEach((cell, col) => {
+      const value = previewValue(cell);
+      const text = value == null ? '—' : asText(value);
+      position.append(h('td', text, { title: text, ...(isText && col === 1 ? { class: 'preview-text' } : {}) }));
+    });
+    body.append(position);
+  });
+  node.append(head, body);
+  grid.append(node);
+  panel.append(grid);
 }
 
 function message(text, error = false) {
@@ -92,7 +163,7 @@ function run({ auto = false, negotiate = false } = {}) {
   }
   if (!sources.every(Boolean)) {
     $('mode-label').hidden = true;
-    empty(details || 'Choose an original and a revised file.', Boolean(details));
+    empty(details || 'Choose File 1 and File 2.', Boolean(details));
     return;
   }
 
@@ -134,7 +205,7 @@ function showMatching() {
   $('key-picker').open = true;
   $('schema').replaceChildren();
   $('filters').replaceChildren();
-  $('table-frame').hidden = $('pager').hidden = $('text-result').hidden = true;
+  $('table-frame').hidden = $('pager').hidden = $('text-result').hidden = $('result-tools').hidden = true;
   $('empty-result').hidden = $('issues').hidden = true;
   setKeys(compareColumns(...input).common);
 }
@@ -147,8 +218,8 @@ function paint() {
   const context = example ? 'Fictional example · ' : locked ? 'Saved review · ' : embedded ? 'Saved comparison · ' : '';
   $('key-picker').hidden = kind !== 'table' || locked;
   if (kind === 'table') {
-    const [original, revised] = result.rowCounts;
-    message(context + `${original.toLocaleString()} original rows · ${revised.toLocaleString()} revised rows`);
+    const [left, right] = result.rowCounts;
+    message(context + `File 1 · ${left.toLocaleString()} rows  /  File 2 · ${right.toLocaleString()} rows`);
     setKeys();
     paintSchema();
     paintIssues();
@@ -159,7 +230,7 @@ function paint() {
     $('schema').replaceChildren();
     $('filters').replaceChildren();
     $('table-frame').hidden = $('pager').hidden = true;
-    message(context + `${result.added.toLocaleString()} lines added · ${result.removed.toLocaleString()} lines removed`);
+    message(context + `${result.added.toLocaleString()} ${result.added === 1 ? 'line' : 'lines'} added · ${result.removed.toLocaleString()} ${result.removed === 1 ? 'line' : 'lines'} removed`);
     paintText();
   }
 }
@@ -196,14 +267,14 @@ function paintSchema() {
   const { columns } = result;
   const details = [];
   if (locked) details.push(h('p', keys.length ? 'Matched by ' + keys.join(' + ') : 'Matched by row position'));
-  if (columns.removed.length) details.push(h('p', 'Columns only in original · ' + columns.removed.join(', ')));
-  if (columns.added.length) details.push(h('p', 'Columns only in revised · ' + columns.added.join(', ')));
+  if (columns.removed.length) details.push(h('p', 'Columns only in File 1 · ' + columns.removed.join(', ')));
+  if (columns.added.length) details.push(h('p', 'Columns only in File 2 · ' + columns.added.join(', ')));
   if (columns.reordered) details.push(h('p', 'Shared columns are in a different order.'));
   if (columns.types.length) {
     const section = h('details');
     const list = h('dl');
     columns.types.forEach(item => {
-      list.append(h('dt', item.name), h('dd', 'Original ' + item.original + ' · Revised ' + item.revised));
+      list.append(h('dt', item.name), h('dd', 'File 1 ' + item.original + ' · File 2 ' + item.revised));
     });
     section.append(h('summary', `${columns.types.length} columns with different types`), list);
     details.push(section);
@@ -219,7 +290,7 @@ function paintIssues() {
   target.replaceChildren();
   function appendRows(first) {
     const rows = issues.slice(first, first + 100).map(issue =>
-      h('p', `${issue.side ? 'Revised' : 'Original'} row ${issue.number} · ${issue.reason}${issue.key ? ' · ' + issue.key : ''}`)
+      h('p', `File ${issue.side + 1} row ${issue.number} · ${issue.reason}${issue.key ? ' · ' + issue.key : ''}`)
     );
     target.append(...rows);
     if (issues.length > first + rows.length) {
@@ -239,7 +310,7 @@ function valueCell(raw, style) {
   }
   const [type, value, formula] = decode(raw);
   td.className = style;
-  const label = value == null ? 'No cached value' : typeof value === 'object' ? JSON.stringify(value) : String(value);
+  const label = value == null ? 'No cached value' : asText(value);
   td.append(document.createTextNode(label));
   td.append(h('span', type, { class: 'kind' }));
   if (formula) td.append(h('div', formula, { class: 'kind' }));
@@ -249,8 +320,8 @@ function valueCell(raw, style) {
 function group(entry, target) {
   const header = h('tr', null, { class: 'group' });
   const title = h('th', modes[entry.status] + ' · ' + entry.key, { colspan: '3' });
-  const positions = [entry.original != null && 'Original row ' + entry.original,
-    entry.output != null && 'Revised row ' + entry.output].filter(Boolean);
+  const positions = [entry.original != null && 'File 1 row ' + entry.original,
+    entry.output != null && 'File 2 row ' + entry.output].filter(Boolean);
   title.append(h('span', positions.join(' · '), { class: 'loc' }));
   header.append(title);
   target.append(header);
@@ -274,7 +345,9 @@ function paintTable() {
   });
   $('filters').replaceChildren(...buttons, h('span', result.counts.same.toLocaleString() + ' unchanged', { class: 'note' }));
   if (focus) buttons.find(button => button.dataset.filter === focus)?.focus();
-  const rows = filter === 'all' ? result.entries : result.entries.filter(entry => entry.status === filter);
+  const rows = filteredRows();
+  $('result-tools').hidden = !rows.length;
+  $('text-layout').hidden = true;
   const first = page * pageSize;
   const visible = rows.slice(first, first + pageSize);
   const fragment = document.createDocumentFragment();
@@ -290,19 +363,45 @@ function paintTable() {
   $('range').textContent = `${first + 1}–${first + visible.length} of ${rows.length.toLocaleString()} rows`;
 }
 
+function filteredRows() {
+  return filter === 'all' ? result.entries : result.entries.filter(entry => entry.status === filter);
+}
+
+function renderLine(line, side) {
+  if (!line) return h('div', null, { class: 'absent', 'aria-hidden': 'true' });
+  const row = h('div', null, { class: 'text-line ' + line.type });
+  const code = h('code');
+  if (line.parts) line.parts.forEach(part => code.append(part.changed
+    ? h('mark', part.text) : document.createTextNode(part.text)));
+  else code.textContent = line.text;
+  const numbers = side === undefined ? [line.oldNo, line.newNo] : [side ? line.newNo : line.oldNo];
+  row.append(...numbers.map(number => h('span', number, { class: 'line-no' })),
+    h('span', line.type === 'add' ? '+' : line.type === 'del' ? '−' : ''), code);
+  return row;
+}
+
 function paintText() {
+  const split = textLayout === 'split';
   const body = document.createDocumentFragment();
+  $('result-tools').hidden = !result.groups.length;
+  $('text-layout').hidden = false;
+  $('text-split').setAttribute('aria-pressed', String(split));
+  $('text-unified').setAttribute('aria-pressed', String(!split));
+  if (split) {
+    const header = h('div', null, { class: 'text-split-header' });
+    header.append(h('span', 'File 1'), h('span', 'File 2'));
+    body.append(header);
+  }
   for (const section of result.groups) {
     if (section.skipped) body.append(h('div', `${section.skipped} unchanged lines`, { class: 'context' }));
-    for (const line of section.lines) {
-      const row = h('div', null, { class: 'text-line ' + line.type });
-      const code = h('code');
-      if (line.parts) line.parts.forEach(part => code.append(part.changed
-        ? h('mark', part.text) : document.createTextNode(part.text)));
-      else code.textContent = line.text;
-      row.append(h('span', line.oldNo, { class: 'line-no' }), h('span', line.newNo, { class: 'line-no' }),
-        h('span', line.type === 'add' ? '+' : line.type === 'del' ? '−' : ''), code);
-      body.append(row);
+    if (split) {
+      for (const [left, right] of splitLines(section.lines)) {
+        const row = h('div', null, { class: 'text-split-row' });
+        row.append(renderLine(left, 0), renderLine(right, 1));
+        body.append(row);
+      }
+    } else {
+      section.lines.forEach(line => body.append(renderLine(line)));
     }
   }
   if (result.trailing && result.groups.length) body.append(h('div', `${result.trailing} unchanged lines`, { class: 'context' }));
@@ -336,7 +435,7 @@ async function load(side, file) {
     if (request !== pending[side]) return;
     errors[side] = file.name + ' · ' + error.message;
   }
-  putSource(side);
+  putSource(side, true);
   run({ auto: true, negotiate: true });
 }
 
@@ -346,6 +445,7 @@ function save(scope) {
     ({ name: source.name, sheet: kind === 'table' ? selected[side] : '' }));
   const payload = {
     version: 1, mode: kind, scope, labels, keys: kind === 'table' ? keys : [],
+    ...(kind === 'text' ? { layout: textLayout } : {}),
     ...(scope === 'review' ? { result } : { data: input }),
   };
   const copy = shell.cloneNode(true);
@@ -370,12 +470,20 @@ for (const side of [0, 1]) {
   card.ondrop = event => { event.preventDefault(); load(side, event.dataTransfer.files[0]); };
   $('sheet-' + side).onchange = event => {
     selected[side] = event.currentTarget.value;
+    paintPreview(side, true);
     run({ auto: true });
   };
 }
 $('mode').onchange = event => { kind = event.currentTarget.value; run(); };
 $('save-review').onclick = () => save('review');
 $('save-full').onclick = () => save('full');
+$('text-split').onclick = () => { textLayout = 'split'; paintText(); };
+$('text-unified').onclick = () => { textLayout = 'unified'; paintText(); };
+$('open-differences').onclick = () => {
+  const table = kind === 'text' ? textDiffTable(result.groups) : diffTable(filteredRows());
+  openPlank(table, 'Differences', darkTheme());
+};
+$('open-issues').onclick = () => openPlank(issueTable(result.issues), 'Key issues', darkTheme());
 $('apply-key').onclick = () => {
   const selectedKeys = [...$('keys').querySelectorAll('input:checked')].map(input => input.value);
   if (selectedKeys.length) selectKeys(selectedKeys);
@@ -386,11 +494,11 @@ $('previous').onclick = () => { page--; paintTable(); };
 $('next').onclick = () => { page++; paintTable(); };
 
 if (example) {
-  sources[0] = demo('original-example.csv', [
+  sources[0] = demo('file-1-example.csv', [
     ['DEMO-001', 'County jail', 'Pending'], ['DEMO-002', 'State prison', 'Reviewed'],
     ['DEMO-003', 'County jail', 'Pending'],
   ]);
-  sources[1] = demo('revised-example.csv', [
+  sources[1] = demo('file-2-example.csv', [
     ['DEMO-002', 'State prison', 'Reviewed'], ['DEMO-001', 'County jail', 'Reviewed'],
     ['DEMO-004', 'State prison', 'Reviewed'],
   ]);
