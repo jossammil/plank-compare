@@ -1,0 +1,170 @@
+app_asset <- function(name) system.file("app", name, package = "plankcompare", mustWork = TRUE)
+
+as_json <- function(value) {
+  as.character(jsonlite::toJSON(value, auto_unbox = TRUE, null = "null", na = "null", digits = NA))
+}
+
+require_reader <- function(package, extension) {
+  if (!requireNamespace(package, quietly = TRUE)) {
+    stop("Install the ", package, " package to read ", extension, " files.", call. = FALSE)
+  }
+}
+
+plank_workbook <- function(path, sheet) {
+  require_reader("readxl", "Excel")
+  selected <- sheet %||% readxl::excel_sheets(path)[1L]
+  tbl <- readxl::read_excel(path, sheet = selected, col_types = "list",
+    trim_ws = FALSE, .name_repair = "minimal")
+  frame <- new.env(parent = baseenv())
+  sys.source(app_asset("frame.R"), frame)
+  entries <- lapply(tbl, function(column) {
+    unname(lapply(column, function(cell) {
+      type <- frame$plank_type(cell)
+      value <- frame$plank_values(cell, type)
+      list(type, if (length(value) == 1L) value[[1L]] else NULL)
+    }))
+  })
+  list(columns = unname(as.list(names(tbl))), types = rep(list("Mixed"), length(tbl)),
+    data = unname(entries), sheet = selected)
+}
+
+`%||%` <- function(x, fallback) if (is.null(x)) fallback else x
+
+read_plank_input <- function(x, context, sheet, mode, side) {
+  frame <- new.env(parent = baseenv())
+  sys.source(app_asset("frame.R"), frame)
+  call_js <- function(function_name, ...) {
+    context$eval(paste0("JSON.stringify(PlankCompare.", function_name, "(",
+      paste(vapply(list(...), as_json, character(1)), collapse = ","), "))"))
+  }
+  as_table <- function(value, name, sheet = "Data frame", payload = frame$plank_frame(value)) {
+    list(name = name, sheet = sheet, mode = "table",
+      json = call_js("fromColumns", payload$columns, payload$data, payload$types))
+  }
+  if (inherits(x, "data.frame")) {
+    if (identical(mode, "text")) stop("Text comparison requires two text files.", call. = FALSE)
+    return(as_table(x, paste(side, "data frame")))
+  }
+  if (!is.character(x) || length(x) != 1L || is.na(x) || !file.exists(x) || dir.exists(x)) {
+    stop(side, " input must be a data frame or a readable file path.", call. = FALSE)
+  }
+  name <- basename(x)
+  ext <- tolower(tools::file_ext(x))
+  table_extensions <- c("xlsx", "xlsm", "csv", "tsv", "tab", "parquet", "rds")
+  if (ext %in% c("xls", "xlsb", "rdata", "rda", "pdf", "docx", "doc", "zip")) {
+    stop("Choose Excel (.xlsx), CSV, TSV, Parquet, RDS, or a UTF-8 text file.", call. = FALSE)
+  }
+  chosen <- if (mode == "auto") {
+    if (ext %in% table_extensions) "table" else "text"
+  } else mode
+  if (chosen == "text") {
+    if (ext %in% c("xlsx", "xlsm", "parquet", "rds")) stop("Choose two text files.", call. = FALSE)
+    if (is.na(file.size(x)) || file.size(x) > .Machine$integer.max) stop("The text input is too large.")
+    bytes <- readBin(x, "raw", n = file.size(x))
+    if (any(bytes == as.raw(0))) stop("Text input contains binary data or uses an unsupported encoding.")
+    contents <- rawToChar(bytes)
+    Encoding(contents) <- "UTF-8"
+    if (!validUTF8(contents)) stop("Text input must use UTF-8.")
+    return(list(name = name, sheet = "", mode = "text", json = as_json(sub("^\ufeff", "", contents))))
+  }
+  if (ext %in% c("xlsx", "xlsm")) {
+    book <- plank_workbook(x, sheet)
+    return(as_table(NULL, name, book$sheet, book))
+  }
+  if (ext == "rds") return(as_table(readRDS(x), name, "R data frame"))
+  if (ext == "parquet") {
+    if (requireNamespace("arrow", quietly = TRUE)) {
+      value <- arrow::read_parquet(x)
+    } else {
+      require_reader("nanoparquet", "Parquet")
+      value <- nanoparquet::read_parquet(x)
+    }
+    return(as_table(value, name, "Parquet table"))
+  }
+  if (ext %in% c("csv", "tsv", "tab")) {
+    size <- file.size(x)
+    if (is.na(size) || size > .Machine$integer.max) stop("The delimited input is too large.")
+    text <- rawToChar(readBin(x, "raw", n = size))
+    Encoding(text) <- "UTF-8"
+    if (!validUTF8(text)) stop("Delimited input must use UTF-8.")
+    return(list(name = name, sheet = "Delimited table", mode = "table",
+      json = call_js("parseDelimited", text, if (ext == "csv") "," else "\t")))
+  }
+  stop("Table mode requires Excel, CSV, TSV, Parquet, or a tabular RDS file.", call. = FALSE)
+}
+
+#' Compare two files or data frames
+#' @export
+plank_compare <- function(original, revised, by = NULL, file = NULL,
+  scope = c("review", "full"), mode = c("auto", "table", "text"),
+  original_sheet = NULL, revised_sheet = NULL, open = interactive()) {
+  scope <- match.arg(scope)
+  mode <- match.arg(mode)
+  if (!is.null(by) && (!is.character(by) || anyNA(by) || any(!nzchar(by)) || anyDuplicated(by))) {
+    stop("Supply distinct column names in by, or character() for row position.", call. = FALSE)
+  }
+  context <- V8::v8()
+  context$source(app_asset("engine.js"))
+  left <- read_plank_input(original, context, original_sheet, mode, "Original")
+  right <- read_plank_input(revised, context, revised_sheet, mode, "Revised")
+  if (left$mode != right$mode) stop("Choose two tables or two text files.", call. = FALSE)
+  mode <- left$mode
+  keys <- if (mode == "text") character() else by
+  raw_inputs <- paste0("[", left$json, ",", right$json, "]")
+  context$eval(paste0("var input = ", raw_inputs, ";"))
+  if (is.null(keys)) {
+    suggestion <- context$eval("PlankCompare.suggestKey(input, input[0].columns.filter(name => input[1].columns.includes(name))) || ''")
+    if (!nzchar(suggestion)) {
+      stop("Supply shared key columns in by, or use by = character() to match by row position.", call. = FALSE)
+    }
+    keys <- suggestion
+  }
+  result_json <- context$eval(if (mode == "table") {
+    paste0("JSON.stringify(PlankCompare.compare(input,", as_json(as.list(keys)), "))")
+  } else "JSON.stringify(PlankCompare.compareText(...input))")
+  result <- jsonlite::fromJSON(result_json, simplifyVector = FALSE)
+  labels <- lapply(list(left, right), function(side) side[c("name", "sheet")])
+  if (is.null(file) && isTRUE(open)) file <- tempfile("plank-compare-", fileext = ".html")
+  if (!is.null(file)) {
+    if (!is.character(file) || length(file) != 1L || is.na(file) || !nzchar(file)) stop("Choose an output HTML path.")
+    if (file.exists(file)) stop("The output file already exists. Choose a different path.", call. = FALSE)
+    payload <- paste0('{"version":1,"mode":', as_json(mode), ',"scope":', as_json(scope),
+      ',"labels":', as_json(labels), ',"keys":', as_json(as.list(keys)),
+      if (scope == "full") paste0(',"data":', raw_inputs) else paste0(',"result":', result_json), "}")
+    payload <- gsub("<", r"(\u003c)", payload, fixed = TRUE)
+    template <- paste(readLines(app_asset("index.html"), warn = FALSE, encoding = "UTF-8"), collapse = "\n")
+    marker <- '<script type="application/json" id="embedded">null</script>'
+    pieces <- strsplit(template, marker, fixed = TRUE)[[1L]]
+    if (length(pieces) != 2L) stop("Could not locate the HTML report template.")
+    writeLines(enc2utf8(paste0(pieces[1L], '<script type="application/json" id="embedded">',
+      payload, '</script>', pieces[2L])), file, useBytes = TRUE)
+    file <- normalizePath(file, winslash = "/", mustWork = TRUE)
+    if (isTRUE(open)) utils::browseURL(file)
+  }
+  structure(list(mode = mode, keys = keys, result = result, file = file), class = "plank_comparison")
+}
+
+summary.plank_comparison <- function(object, ...) {
+  observations <- object$result
+  if (object$mode == "text") return(c(added = observations$added, removed = observations$removed))
+  c(unlist(observations$counts), key_issues = length(observations$issues),
+    column_types = length(observations$columns$types))
+}
+
+print.plank_comparison <- function(x, ...) {
+  cat("Plank Compare", if (length(x$keys)) paste("\u00b7 matched by", paste(x$keys, collapse = " + ")), "\n")
+  print(summary(x))
+  if (!is.null(x$file)) cat(x$file, "\n")
+  invisible(x)
+}
+
+#' Run Plank Compare from Rscript
+#' @export
+plank_compare_cli <- function(args = commandArgs(trailingOnly = TRUE)) {
+  if (length(args) < 3L) {
+    stop("Provide original, revised, and output HTML paths, followed by optional key columns.", call. = FALSE)
+  }
+  keys <- if (length(args) > 3L) args[-seq_len(3L)] else NULL
+  print(plank_compare(args[[1L]], args[[2L]], by = keys, file = args[[3L]], open = FALSE))
+  invisible(NULL)
+}

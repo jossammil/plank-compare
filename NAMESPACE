@@ -1,0 +1,4 @@
+export(plank_compare)
+export(plank_compare_cli)
+S3method(print,plank_comparison)
+S3method(summary,plank_comparison)

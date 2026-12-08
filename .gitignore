@@ -1,0 +1,7 @@
+/node_modules/
+/dist/
+/.Rhistory
+/.Rproj.user/
+/plankcompare.Rcheck/
+/plankcompare_*.tar.gz
+.DS_Store

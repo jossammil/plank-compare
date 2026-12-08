@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' https://webr.r-wasm.org; worker-src blob: https://webr.r-wasm.org; style-src 'unsafe-inline'; connect-src https://webr.r-wasm.org; base-uri 'none'; form-action 'none'">
+<title>Plank Compare</title>
+<meta name="description" content="Compare two tables or text files in your browser and save an offline review.">
+<style>
+:root{color-scheme:light;--paper:#f3f5f8;--ink:#202a36;--muted:#526273;--line:#d1dbe5;--accent:#1559ab;--soft:#eaf2fb;--panel:white;--border:#94a5b7;--thead:#26394e;--reverse:white;--group:#eaf0f6;--field:#263c53;--green:#edf6ef;--red:#fbeeee;--mono:ui-monospace,SFMono-Regular,Consolas,monospace}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:1260px;margin:auto;padding:30px clamp(16px,4vw,45px) 48px}
+h1{font-size:clamp(29px,4vw,42px);letter-spacing:-.05em;line-height:1.08;margin:0}
+h2{font-size:18px;margin:0;letter-spacing:-.02em}
+p{margin:0}
+header,.bar,.source-line,.files,.pager,.stats,.key-actions{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+header,.bar,.pager{justify-content:space-between}
+header{margin-bottom:21px}
+header p{margin-top:6px;color:var(--muted)}
+button,select,.choose{font:inherit;border:1px solid var(--border);border-radius:7px;padding:6px 10px;background:var(--panel);color:var(--ink)}
+button,summary,.choose{cursor:pointer}
+button:disabled{opacity:.55;cursor:default}
+button:focus-visible,select:focus-visible,summary:focus-visible,.choose:focus-within{outline:3px solid var(--accent);outline-offset:2px}
+button.primary{background:var(--accent);border-color:var(--accent);color:white;font-weight:650}
+.files{align-items:stretch;gap:14px}
+.file{flex:1 1 300px;min-width:0;display:grid;align-content:start;gap:8px;padding:13px 15px;border:1px solid var(--line);border-radius:9px;background:var(--panel)}
+.source-line{justify-content:space-between;align-items:flex-start}
+.source-line>div{min-width:0;max-width:100%}
+.file h2{font-size:15px}
+.filename{color:var(--muted);overflow-wrap:anywhere;font:12px/1.5 var(--mono)}
+.worksheet{display:flex;gap:8px;align-items:center;color:var(--muted);font-size:13px}
+.worksheet select{max-width:100%;min-width:0;font-size:13px;padding:3px 7px}
+.choose{position:relative;display:inline-flex;white-space:nowrap;font-size:13px}
+.choose input{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}
+.note,.status,#key-error{font-size:13px;color:var(--muted)}
+.status{margin:12px 0}
+.status.error,#key-error:not(:empty){color:#8c2525;white-space:pre-line}
+.bar{align-items:flex-start;margin:17px 0 10px}
+.stats{margin:10px 0;gap:7px}
+.stats button{font-size:13px;padding:4px 10px;background:transparent}
+.stats [aria-pressed="true"]{background:var(--soft);border-color:var(--accent);color:var(--ink);font-weight:650}
+.count{font-variant-numeric:tabular-nums}
+#key-picker{position:relative}
+#key-picker summary{font-size:13px;border:1px solid var(--border);border-radius:7px;background:var(--panel);padding:6px 10px;overflow-wrap:anywhere;max-width:400px}
+.key-panel{margin-top:8px;padding:12px;background:var(--panel);border:1px solid var(--line);border-radius:8px;max-width:600px}
+.key-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,175px),1fr));gap:5px 16px;margin:7px 0;max-height:200px;overflow:auto}
+.key-options label{display:flex;align-items:baseline;gap:5px;overflow-wrap:anywhere}
+.key-options input{accent-color:var(--accent)}
+.key-actions button{font-size:13px}
+#schema{display:grid;gap:3px;margin:10px 0 12px;font-size:13px}
+#schema p{padding:6px 9px;border-left:3px solid var(--line);background:var(--panel);overflow-wrap:anywhere}
+.table-frame{border:1px solid var(--line);border-radius:9px;overflow:auto;background:var(--panel);max-height:70vh}
+table{width:100%;border-collapse:collapse;table-layout:fixed}
+col.field-col{width:23%}
+th,td{text-align:left;vertical-align:top;padding:8px 12px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+thead th{position:sticky;top:0;background:var(--thead);color:var(--reverse);z-index:1;font-size:13px}
+.group th{background:var(--group);color:var(--ink);font-size:13px;border-top:1px solid #b8cac0}
+.group .loc{font:12px var(--mono);color:var(--muted);margin-inline-start:10px}
+tbody tr:not(.group) th{font-size:13px;font-weight:550;color:var(--field)}
+td{white-space:pre-wrap}
+td.before{background:var(--red)}
+td.after{background:var(--green)}
+tr.changed td.before,tr.changed td.after{box-shadow:inset 2px 0 #d6a03b}
+.kind,.empty{color:var(--muted);font-size:12px}
+.kind{margin-inline-start:7px;white-space:normal}
+.empty-result{margin-top:12px;background:var(--panel);border:1px solid var(--line);padding:15px;border-radius:7px}
+.pager{margin-top:10px}
+footer{margin-top:16px}
+footer summary{font-size:13px;color:var(--muted)}
+footer p{max-width:76ch;margin-top:5px}
+@media(max-width:640px){
+  main{padding-top:18px}
+  th,td{padding:6px}
+  col.field-col{width:27%}
+  table{font-size:13px}
+  .group .loc{display:block;margin:2px 0 0}
+}
+.theme-control{display:flex;align-items:center;gap:8px;font-size:14px}
+.file-tools{align-items:center}
+.save-actions{display:flex;gap:8px;flex-wrap:wrap}
+#issues{margin-bottom:14px;border:1px solid var(--line);border-radius:7px;background:var(--panel);padding:8px 12px}
+#issues summary{font-weight:600}
+#issue-rows{max-height:45vh;overflow:auto}
+#schema dl{margin:4px 0 2px}
+#schema dd{margin-inline-start:10px}
+.text-result{overflow:auto;border:1px solid var(--line);border-radius:8px;background:var(--panel)}
+.text-line{display:grid;grid-template-columns:38px 38px 20px minmax(12em,1fr);gap:5px;min-width:270px;padding:2px 8px;font:14px/1.55 var(--mono)}
+.text-line code{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit}
+.text-line .line-no{color:var(--muted);text-align:right}
+.text-line.add{background:var(--green)}
+.text-line.del{background:var(--red)}
+.text-line mark{background:#ffd880;color:#242635}
+.context{padding:3px 10px;background:var(--group);color:var(--muted);font-size:13px}
+[data-theme="terminal"]{color-scheme:dark;--paper:#080806;--ink:#ece6d6;--muted:#c1b299;--line:#504935;--accent:#ffb000;--soft:#2a210e;--panel:#11110e;--border:#716440;--thead:#302409;--reverse:#fff4d7;--group:#252116;--field:#e5d7bd;--green:#15291b;--red:#361e1c}
+[data-theme="terminal"] body{font-family:var(--mono)}
+[data-theme="terminal"] button.primary{color:#17130a}
+[data-theme="terminal"] .status.error{color:#ffa39a}
+[data-theme="terminal"] .empty-result,[data-theme="terminal"] .group th{color:var(--ink)}
+@media(max-width:420px){.file{flex-basis:100%}.text-line{grid-template-columns:26px 26px 14px minmax(9em,1fr);font-size:12px}}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div><h1>Plank Compare</h1><p>Compare two tables or text files.</p></div>
+    <label class="theme-control">Theme <select id="theme"><option value="light">Daylight</option><option value="terminal">Field Terminal</option></select></label>
+  </header>
+  <div class="files">
+    <section class="file" aria-labelledby="title-0">
+      <div class="source-line">
+        <div><h2 id="title-0">Original</h2><p class="filename" id="name-0">No file selected</p></div>
+        <label class="choose">Choose file<input type="file" id="file-0" aria-label="Choose original file"></label>
+      </div>
+      <label class="worksheet" id="sheet-label-0" hidden>Worksheet <select id="sheet-0" aria-label="Original worksheet"></select></label>
+    </section>
+    <section class="file" aria-labelledby="title-1">
+      <div class="source-line">
+        <div><h2 id="title-1">Revised</h2><p class="filename" id="name-1">No file selected</p></div>
+        <label class="choose">Choose file<input type="file" id="file-1" aria-label="Choose revised file"></label>
+      </div>
+      <label class="worksheet" id="sheet-label-1" hidden>Worksheet <select id="sheet-1" aria-label="Revised worksheet"></select></label>
+    </section>
+  </div>
+  <div class="bar file-tools">
+    <div>
+      <p id="status" class="status" role="status"></p>
+      <label class="note" id="mode-label" hidden>Compare as <select id="mode"><option value="table">Table</option><option value="text">Text</option></select></label>
+    </div>
+    <div class="save-actions" id="save-actions">
+      <button class="primary" id="save-review" type="button" disabled>Save review</button>
+      <button id="save-full" type="button" disabled>Save full comparison</button>
+    </div>
+  </div>
+
+  <section id="comparison" aria-labelledby="diff-title" hidden>
+    <div class="bar">
+      <div><h2 id="diff-title">Differences</h2><div class="stats" id="filters" role="group" aria-label="Filter comparison"></div></div>
+      <details id="key-picker">
+        <summary id="match-label">Match rows by worksheet row</summary>
+        <div class="key-panel">
+          <p class="note">Choose columns that together identify a row in both tables.</p>
+          <div id="keys" class="key-options"></div>
+          <div class="key-actions"><button id="apply-key" type="button">Apply matching</button><button id="clear-key" type="button">Use row position</button></div>
+          <p id="key-error" role="status"></p>
+        </div>
+      </details>
+    </div>
+    <div id="schema"></div>
+    <details id="issues" hidden><summary id="issue-summary"></summary><div id="issue-rows"></div></details>
+    <div id="text-result" class="text-result" hidden></div>
+    <p id="empty-result" class="empty-result" hidden></p>
+    <div id="table-frame" class="table-frame" role="region" aria-label="Workbook differences" tabindex="0" hidden>
+      <table>
+        <colgroup><col class="field-col"><col><col></colgroup>
+        <thead><tr><th scope="col">Field</th><th scope="col">Original</th><th scope="col">Revised</th></tr></thead>
+        <tbody id="diff-rows"></tbody>
+      </table>
+    </div>
+    <div id="pager" class="pager" hidden>
+      <span id="range" class="note"></span>
+      <div><button id="previous" type="button">Previous</button> <button id="next" type="button">Next</button></div>
+    </div>
+  </section>
+  <footer>
+    <details>
+      <summary>What this compares</summary>
+      <p class="note">Open Excel (.xlsx or .xlsm), CSV, TSV, Parquet, an RDS data frame, or a UTF-8 text file. Excel and delimited tables use the first row for column names.</p>
+      <p class="note">Key values match after trimming surrounding spaces. Rows with missing or ambiguous keys appear separately. Types and values are reported separately.</p>
+      <p class="note">Files are processed on this device. RDS import downloads a browser R runtime when first needed. A review contains the differences and their context. A full comparison contains both selected inputs.</p>
+    </details>
+  </footer>
+</main>
+<script type="application/json" id="embedded">null</script>
+<!-- LICENSE -->
+<script>
+/* APPLICATION */
+</script>
+</body>
+</html>
