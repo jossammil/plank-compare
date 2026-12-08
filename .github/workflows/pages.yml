@@ -38,7 +38,7 @@ jobs:
         with:
           dependencies: '"hard"'
       - run: R CMD build --no-build-vignettes .
-      - run: R CMD check --no-manual plankcompare_0.1.0.tar.gz
+      - run: R CMD check --no-manual plankcompare_*.tar.gz
 
   deploy:
     needs: web

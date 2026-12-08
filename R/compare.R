@@ -38,8 +38,19 @@ read_plank_input <- function(x, context, sheet, mode, side) {
       paste(vapply(list(...), as_json, character(1)), collapse = ","), "))"))
   }
   as_table <- function(value, name, sheet = "Data frame", payload = frame$plank_frame(value)) {
+    # Preserve the column dimension even when it has exactly one value.
+    array_values <- function(values) {
+      if (is.null(values)) return(NULL)
+      unname(lapply(as.list(values), function(value) {
+        if (is.null(value)) NULL else if (is.list(value) || length(value) != 1L) array_values(value) else value
+      }))
+    }
+    columns <- Map(function(values, type) {
+      if (type == "List") return(unname(lapply(values, array_values)))
+      unname(as.list(values))
+    }, payload$data, payload$types)
     list(name = name, sheet = sheet, mode = "table",
-      json = call_js("fromColumns", payload$columns, payload$data, payload$types))
+      json = call_js("fromColumns", payload$columns, unname(columns), payload$types))
   }
   if (inherits(x, "data.frame")) {
     if (identical(mode, "text")) stop("Text comparison requires two text files.", call. = FALSE)

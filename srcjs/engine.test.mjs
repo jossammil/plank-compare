@@ -56,3 +56,9 @@ test('row position is relative to data and preserves source row labels', () => {
   assert.equal(report.entries[0].original, 2);
   assert.equal(report.entries[0].output, 1);
 });
+
+test('rejects scalar columns and keeps a single record', () => {
+  assert.throws(() => fromColumns(['case_id'], ['001'], ['Text']), /rectangular table/);
+  const one = fromColumns(['case_id'], [['001']], ['Text']);
+  assert.deepEqual(one.rows, [[encode('Text', '001')]]);
+});

@@ -20,6 +20,10 @@ export function headers(values) {
 export function fromColumns(columns, data, types) {
   const names = headers(columns);
   const length = data[0]?.length ?? 0;
+  if (data.length !== names.length || types.length !== names.length ||
+    data.some(values => !Array.isArray(values) || values.length !== length)) {
+    throw new Error('The input could not be read as a rectangular table.');
+  }
   const rows = Array.from({ length }, (_, row) => data.map((values, col) => {
     const value = values[row];
     return Array.isArray(value) && types[col] === 'Mixed'

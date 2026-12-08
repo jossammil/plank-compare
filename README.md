@@ -52,7 +52,7 @@ npm ci
 npm test
 npm run build
 R CMD build .
-R CMD check --no-manual plankcompare_0.1.0.tar.gz
+R CMD check --no-manual plankcompare_*.tar.gz
 ```
 
 `srcjs/engine.js` is the shared comparison engine. The build writes the Pages site to `dist/` and bundles the HTML viewer and JS engine into `inst/app/`, allowing the R package to install without Node. The app starts with a fictional example. The GitHub Actions workflow builds and publishes it from `main`.
