@@ -62,3 +62,44 @@ test('rejects scalar columns and keeps a single record', () => {
   const one = fromColumns(['case_id'], [['001']], ['Text']);
   assert.deepEqual(one.rows, [[encode('Text', '001')]]);
 });
+
+test('counts row agreement separately from availability and type-only changes', () => {
+  const left = fromColumns(['id', 'name', 'status', 'omit'], [
+    ['exact','partial','none','blank','type','old','duplicate','duplicate'],
+    [['Text','Same'],['Text','Martha'],['Text','Old'],null,['Number',42],['Text','Only here'],['Text','A'],['Text','B']],
+    ['Open','Open','Old',null,null,null,'A','B'],
+    ['Stable','Noisy','Noisy','Noisy','Stable',null,null,null],
+  ], ['Text','Mixed','Text','Text']);
+  const right = fromColumns(['id', 'name', 'status'], [
+    ['type','partial','none','exact','blank','new','duplicate'],
+    ['42','Marhta','New','Same',null,'New','A'],
+    [null,'Open','New','Open',null,null,'A'],
+  ], ['Text','Text','Text']);
+  const report = compare([left, right], ['id'], { fields: ['name','status'], textSimilarity: true, includeRows: true });
+  assert.deepEqual(report.counts, { changed: 2, added: 1, removed: 1, type: 1, same: 2 });
+  assert.deepEqual(report.agreements, { exact: 2, partial: 1, none: 1, unscored: 1 });
+  assert.equal(report.paired, 5);
+  assert.equal(report.different, 4);
+  assert.equal(report.rows.length, 10);
+  assert.equal(report.issues.length, 3);
+  assert.deepEqual(report.columns.removed, ['omit']);
+  assert.equal(report.entries.find(row => row.key === 'partial').fields[0][4], 96);
+  assert.deepEqual(report.entries.find(row => row.key === 'partial').agreement, { matches: 1, compared: 2, category: 'partial' });
+  assert.equal(report.entries.find(row => row.key === 'type').fields[0][3], 'type');
+  assert.equal(compare([left, right], ['id']).rows, undefined);
+});
+
+test('field selection can compare key coverage with no payload fields', () => {
+  const a = parseDelimited('id,status\nA,Before\nB,Removed', ',');
+  const b = parseDelimited('id,status\nA,After\nC,Added', ',');
+  const report = compare([a,b], ['id'], { fields: [] });
+  assert.equal(report.agreements.unscored, 1);
+  assert.equal(report.different, 2);
+  assert.equal(report.entries.every(entry => entry.fields.length === 0), true);
+  assert.throws(() => compare([a,b], ['id'], { fields: ['id'] }), /used as keys/);
+});
+
+test('cross-format document diffs use the same surrounding whitespace rules on both sides', () => {
+  const result = compareText('Heading\r\n\r\nOld   \r\n', 'Heading\n\nNew', { documents: true });
+  assert.deepEqual([result.added, result.removed], [1, 1]);
+});

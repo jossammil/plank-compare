@@ -5,7 +5,8 @@
 \usage{
 plank_compare(original, revised, by = NULL, file = NULL,
   scope = c("review", "full"), mode = c("auto", "table", "text"),
-  original_sheet = NULL, revised_sheet = NULL, open = interactive())
+  original_sheet = NULL, revised_sheet = NULL, open = interactive(),
+  fields = NULL, text_similarity = FALSE)
 
 plank_compare_cli(args = commandArgs(trailingOnly = TRUE))
 }
@@ -17,13 +18,15 @@ plank_compare_cli(args = commandArgs(trailingOnly = TRUE))
   \item{mode}{Compare tables or UTF-8 text. Auto mode uses the input formats.}
   \item{original_sheet, revised_sheet}{Optional Excel worksheet name. The default is the first worksheet.}
   \item{open}{Open the generated HTML in a browser.}
-  \item{args}{Original path, revised path, output HTML path, and optional key column names.}
+  \item{fields}{Optional character vector of fields to compare. The default compares all non-key fields. Use \code{character()} for key coverage only.}
+  \item{text_similarity}{Show Jaro--Winkler similarity for changed short text values.}
+  \item{args}{Two input paths, an output HTML path, optional key columns, and optional \code{--field=NAME} and \code{--text-similarity} flags.}
 }
 \value{
 \code{plank_compare()} returns a comparison object. \code{summary()} gives the difference counts. The command-line function prints the result and returns invisibly.
 }
 \description{
-Compare two datasets using shared keys or row position, or compare two texts by line. Key issues, cell values, column structure, and data types are reported separately.
+Compare two datasets using shared keys or row position, or compare extracted Word and PDF text or plain text by line. Key issues, cell values, column structure, and data types are reported separately.
 }
 \examples{
 before <- data.frame(id = c("001", "002"), status = c("Pending", "Reviewed"))

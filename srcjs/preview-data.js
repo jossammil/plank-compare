@@ -28,13 +28,16 @@ export function lineTable(text, limit = Infinity) {
 }
 
 export function diffTable(entries) {
-  const rows = entries.flatMap(entry => entry.fields.map(([field, left, right, reason]) => [
+  const scores = entries.some(entry => entry.fields.some(field => field[4] != null));
+  const rows = entries.flatMap(entry => entry.fields.map(([field, left, right, reason, score]) => [
     encode('Text', entry.status === 'type' ? 'Type only' : entry.status),
     encode('Text', entry.key), encode('Text', field), left, right,
     encode('Integer', entry.original), encode('Integer', entry.output), encode('Text', reason),
+    ...(scores ? [encode('Integer', score)] : []),
   ]));
   return {
-    columns: ['Status', 'Key', 'Field', 'File 1', 'File 2', 'File 1 row', 'File 2 row', 'Difference'],
+    columns: ['Status', 'Key', 'Field', 'File 1', 'File 2', 'File 1 row', 'File 2 row', 'Difference',
+      ...(scores ? ['Text similarity (%)'] : [])],
     rows,
   };
 }

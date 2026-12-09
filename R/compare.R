@@ -30,6 +30,36 @@ plank_workbook <- function(path, sheet) {
 
 `%||%` <- function(x, fallback) if (is.null(x)) fallback else x
 
+clean_document_text <- function(text) {
+  text <- gsub("\r\n?", "\n", text)
+  trimws(gsub("[ \t]+(?=\n|$)", "", text, perl = TRUE))
+}
+
+read_plank_document <- function(path, extension) {
+  if (extension == "docx") {
+    require_reader("officer", "Word (.docx)")
+    contents <- tryCatch({
+      rows <- officer::docx_summary(officer::read_docx(path), preserve = TRUE, remove_fields = TRUE)
+      clean_document_text(paste(rows$text[!is.na(rows$text)], collapse = "\n\n"))
+    }, error = function(error) stop("Could not extract text from this Word document. Try a readable, unlocked copy.", call. = FALSE))
+    if (!nzchar(contents)) stop("This Word document has no extractable body text.", call. = FALSE)
+    return(list(text = contents, document = list(format = "Word")))
+  }
+
+  require_reader("pdftools", "PDF")
+  pages <- tryCatch(clean_document_text(pdftools::pdf_text(path, raw = TRUE)),
+    error = function(error) {
+      if (grepl("password", conditionMessage(error), ignore.case = TRUE)) {
+        stop("This PDF is password protected. Open an unlocked copy to compare it.", call. = FALSE)
+      }
+      stop("Could not extract text from this PDF. Try a readable, unlocked copy.", call. = FALSE)
+    })
+  readable <- nzchar(pages)
+  if (!any(readable)) stop("This PDF has no extractable text. Use a searchable PDF or an OCR copy.", call. = FALSE)
+  list(text = paste(pages[readable], collapse = "\n\n"),
+    document = list(format = "PDF", pageCount = length(pages), missingPages = as.list(which(!readable))))
+}
+
 read_plank_input <- function(x, context, sheet, mode, side) {
   frame <- new.env(parent = baseenv())
   sys.source(app_asset("frame.R"), frame)
@@ -62,13 +92,19 @@ read_plank_input <- function(x, context, sheet, mode, side) {
   name <- basename(x)
   ext <- tolower(tools::file_ext(x))
   table_extensions <- c("xlsx", "xlsm", "csv", "tsv", "tab", "parquet", "rds")
-  if (ext %in% c("xls", "xlsb", "rdata", "rda", "pdf", "docx", "doc", "zip")) {
-    stop("Choose Excel (.xlsx), CSV, TSV, Parquet, RDS, or a UTF-8 text file.", call. = FALSE)
+  if (ext == "doc") stop("Save this Word file as .docx before comparing it.", call. = FALSE)
+  if (ext %in% c("xls", "xlsb", "rdata", "rda", "zip")) {
+    stop("Choose Excel (.xlsx), CSV, TSV, Parquet, RDS, Word (.docx), PDF, or a UTF-8 text file.", call. = FALSE)
   }
   chosen <- if (mode == "auto") {
     if (ext %in% table_extensions) "table" else "text"
   } else mode
   if (chosen == "text") {
+    if (ext %in% c("docx", "pdf")) {
+      extracted <- read_plank_document(x, ext)
+      return(list(name = name, sheet = "", mode = "text",
+        json = as_json(extracted$text), document = extracted$document))
+    }
     if (ext %in% c("xlsx", "xlsm", "parquet", "rds")) stop("Choose two text files.", call. = FALSE)
     if (is.na(file.size(x)) || file.size(x) > .Machine$integer.max) stop("The text input is too large.")
     bytes <- readBin(x, "raw", n = file.size(x))
@@ -108,11 +144,18 @@ read_plank_input <- function(x, context, sheet, mode, side) {
 #' @export
 plank_compare <- function(original, revised, by = NULL, file = NULL,
   scope = c("review", "full"), mode = c("auto", "table", "text"),
-  original_sheet = NULL, revised_sheet = NULL, open = interactive()) {
+  original_sheet = NULL, revised_sheet = NULL, open = interactive(),
+  fields = NULL, text_similarity = FALSE) {
   scope <- match.arg(scope)
   mode <- match.arg(mode)
   if (!is.null(by) && (!is.character(by) || anyNA(by) || any(!nzchar(by)) || anyDuplicated(by))) {
     stop("Supply distinct column names in by, or character() for row position.", call. = FALSE)
+  }
+  if (!is.null(fields) && (!is.character(fields) || anyNA(fields) || any(!nzchar(fields)) || anyDuplicated(fields))) {
+    stop("Supply distinct field names in fields, or character() to compare keys only.", call. = FALSE)
+  }
+  if (!is.logical(text_similarity) || length(text_similarity) != 1L || is.na(text_similarity)) {
+    stop("Set text_similarity to TRUE or FALSE.", call. = FALSE)
   }
   context <- V8::v8()
   context$source(app_asset("engine.js"))
@@ -130,17 +173,24 @@ plank_compare <- function(original, revised, by = NULL, file = NULL,
     }
     keys <- suggestion
   }
+  settings <- list(fields = if (is.null(fields)) NULL else as.list(fields), textSimilarity = text_similarity)
   result_json <- context$eval(if (mode == "table") {
-    paste0("JSON.stringify(PlankCompare.compare(input,", as_json(as.list(keys)), "))")
-  } else "JSON.stringify(PlankCompare.compareText(...input))")
+    paste0("JSON.stringify(PlankCompare.compare(input,", as_json(as.list(keys)), ",", as_json(settings), "))")
+  } else {
+    paste0("JSON.stringify(PlankCompare.compareText(...input,{documents:",
+      as_json(!is.null(left$document) || !is.null(right$document)), "}))")
+  })
   result <- jsonlite::fromJSON(result_json, simplifyVector = FALSE)
-  labels <- lapply(list(left, right), function(side) side[c("name", "sheet")])
+  labels <- lapply(list(left, right), function(side) {
+    side[intersect(c("name", "sheet", "document"), names(side))]
+  })
   if (is.null(file) && isTRUE(open)) file <- tempfile("plank-compare-", fileext = ".html")
   if (!is.null(file)) {
     if (!is.character(file) || length(file) != 1L || is.na(file) || !nzchar(file)) stop("Choose an output HTML path.")
     if (file.exists(file)) stop("The output file already exists. Choose a different path.", call. = FALSE)
     payload <- paste0('{"version":1,"mode":', as_json(mode), ',"scope":', as_json(scope),
       ',"labels":', as_json(labels), ',"keys":', as_json(as.list(keys)),
+      if (mode == "table") paste0(',"fields":', as_json(result$fields), ',"textSimilarity":', as_json(text_similarity)),
       if (scope == "full") paste0(',"data":', raw_inputs) else paste0(',"result":', result_json), "}")
     payload <- gsub("<", r"(\u003c)", payload, fixed = TRUE)
     template <- paste(readLines(app_asset("index.html"), warn = FALSE, encoding = "UTF-8"), collapse = "\n")
@@ -159,7 +209,8 @@ summary.plank_comparison <- function(object, ...) {
   observations <- object$result
   if (object$mode == "text") return(c(added = observations$added, removed = observations$removed))
   c(unlist(observations$counts), key_issues = length(observations$issues),
-    column_types = length(observations$columns$types))
+    column_types = length(observations$columns$types), paired = observations$paired,
+    different = observations$different, unlist(observations$agreements))
 }
 
 print.plank_comparison <- function(x, ...) {
@@ -175,7 +226,13 @@ plank_compare_cli <- function(args = commandArgs(trailingOnly = TRUE)) {
   if (length(args) < 3L) {
     stop("Provide original, revised, and output HTML paths, followed by optional key columns.", call. = FALSE)
   }
-  keys <- if (length(args) > 3L) args[-seq_len(3L)] else NULL
-  print(plank_compare(args[[1L]], args[[2L]], by = keys, file = args[[3L]], open = FALSE))
+  options <- args[-seq_len(3L)]
+  field_options <- startsWith(options, "--field=")
+  similarity <- options == "--text-similarity"
+  keys <- options[!field_options & !similarity]
+  if (!length(keys)) keys <- NULL
+  fields <- if (any(field_options)) sub("^--field=", "", options[field_options]) else NULL
+  print(plank_compare(args[[1L]], args[[2L]], by = keys, fields = fields,
+    text_similarity = any(similarity), file = args[[3L]], open = FALSE))
   invisible(NULL)
 }

@@ -42,3 +42,39 @@ stopifnot(summary(one_row)[["type"]] == 1L, summary(one_row)[["key_issues"]] == 
 stopifnot(identical(unlist(one_row$result$rowCounts), c(1L, 1L)))
 empty <- plank_compare(single[FALSE, ], revised[FALSE, ], by = "id", open = FALSE)
 stopifnot(identical(unlist(empty$result$rowCounts), c(0L, 0L)))
+
+scoped <- plank_compare(
+  data.frame(id = "01", name = "Martha", status = "Open", ignored = "before"),
+  data.frame(id = "01", name = "Marhta", status = "Open", ignored = "after"),
+  by = "id", fields = c("name", "status"), text_similarity = TRUE, open = FALSE
+)
+stopifnot(summary(scoped)[["partial"]] == 1L, summary(scoped)[["different"]] == 1L)
+stopifnot(scoped$result$entries[[1L]]$fields[[1L]][[5L]] == 96L)
+stopifnot(identical(unlist(scoped$result$fields), c("name", "status")))
+headers_only <- plank_compare(single, revised, by = "id", fields = character(), open = FALSE)
+stopifnot(summary(headers_only)[["unscored"]] == 1L, summary(headers_only)[["different"]] == 0L)
+
+if (requireNamespace("officer", quietly = TRUE)) {
+  word <- file.path(folder, "report.docx")
+  doc <- officer::body_add_par(officer::read_docx(), "Report")
+  doc <- officer::body_add_par(doc, "Status changed")
+  print(doc, target = word)
+  text_file <- file.path(folder, "report.txt")
+  writeLines(c("Report", "", "Status pending"), text_file)
+  compared <- plank_compare(text_file, word, open = FALSE)
+  stopifnot(identical(unname(summary(compared)), c(1L, 1L)))
+}
+if (requireNamespace("pdftools", quietly = TRUE)) {
+  pdf <- file.path(folder, "report.pdf")
+  grDevices::pdf(pdf, width = 6, height = 5)
+  graphics::plot.new()
+  graphics::text(.5, .6, "Status changed")
+  graphics::plot.new()
+  grDevices::dev.off()
+  text_file <- file.path(folder, "report.txt")
+  writeLines("Status pending", text_file)
+  review <- file.path(folder, "pdf-review.html")
+  compared <- plank_compare(text_file, pdf, file = review, open = FALSE)
+  stopifnot(identical(unname(summary(compared)), c(1L, 1L)))
+  stopifnot(any(grepl('"missingPages":[2]', readLines(review), fixed = TRUE)))
+}

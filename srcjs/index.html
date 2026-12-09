@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' https://webr.r-wasm.org; worker-src blob: https://webr.r-wasm.org; style-src 'unsafe-inline'; connect-src https://webr.r-wasm.org; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob: https://webr.r-wasm.org; worker-src blob: https://webr.r-wasm.org; style-src 'unsafe-inline'; connect-src https://webr.r-wasm.org; base-uri 'none'; form-action 'none'">
 <title>plank compare</title>
 <meta name="description" content="Compare two tables or text files in your browser and save an offline review.">
 <style>
@@ -11,7 +11,7 @@
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
-main{max-width:1260px;margin:auto;padding:30px clamp(16px,4vw,45px) 48px}
+main{padding:26px clamp(16px,3vw,42px) 48px}
 h1{display:flex;align-items:center;gap:10px;font-size:24px;line-height:1.2;font-weight:700;letter-spacing:-.025em;margin:0}
 h1::before{content:"";width:22px;height:3px;background:#dc6818;border-radius:2px;flex:none}
 h2{font-size:18px;margin:0;letter-spacing:-.02em}
@@ -52,12 +52,14 @@ button.primary{background:var(--accent);border-color:var(--accent);color:white;f
 .key-actions button{font-size:13px}
 #schema{display:grid;gap:3px;margin:10px 0 12px;font-size:13px}
 #schema p{padding:6px 9px;border-left:3px solid var(--line);background:var(--panel);overflow-wrap:anywhere}
-.table-frame{border:1px solid var(--line);border-radius:9px;overflow:auto;background:var(--panel);max-height:70vh}
+.table-frame{border:1px solid var(--line);border-radius:9px;overflow-x:auto;background:var(--panel)}
 table{width:100%;border-collapse:collapse;table-layout:fixed}
 col.field-col{width:23%}
 th,td{text-align:left;vertical-align:top;padding:8px 12px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
-thead th{position:sticky;top:0;background:var(--thead);color:var(--reverse);z-index:1;font-size:13px}
+.preview-grid thead th{position:sticky;top:0;z-index:1}
+thead th{background:var(--thead);color:var(--reverse);z-index:1;font-size:13px}
 .group th{background:var(--group);color:var(--ink);font-size:13px;border-top:1px solid #b8cac0}
+.group .score{font-weight:500;color:var(--muted);margin-inline-start:10px}
 .group .loc{font:12px var(--mono);color:var(--muted);margin-inline-start:10px}
 tbody tr:not(.group) th{font-size:13px;font-weight:550;color:var(--field)}
 td{white-space:pre-wrap}
@@ -129,6 +131,20 @@ footer p{max-width:76ch;margin-top:5px}
 [data-theme="terminal"] .status.error{color:#ffa39a}
 [data-theme="terminal"] .empty-result,[data-theme="terminal"] .group th{color:var(--ink)}
 @media(max-width:420px){.file{flex-basis:100%}.text-line{grid-template-columns:26px 26px 14px minmax(9em,1fr);font-size:12px}}
+.settings{display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap}
+#field-picker summary{font-size:13px;border:1px solid var(--border);border-radius:7px;background:var(--panel);padding:6px 10px}
+.option-search,.score-switch{display:flex;align-items:center;flex-wrap:wrap;gap:6px;font-size:13px;margin:5px 0 8px}
+.option-search input{font:inherit;background:var(--panel);color:var(--ink);border:1px solid var(--border);border-radius:5px;padding:3px 6px;max-width:100%}
+.stats button:disabled{cursor:default}
+#agreement .note{margin-right:4px}
+.view-switch{position:sticky;top:0;z-index:3;background:var(--paper);padding:6px 0;margin:6px 0 9px}
+.file-tabs{display:none;margin:0 0 10px}
+.file-panes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.plank-pane{height:clamp(380px,70vh,870px);min-width:0;display:flex;flex-direction:column;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--panel)}
+.plank-pane h3{font-size:14px;overflow-wrap:anywhere;padding:8px 10px;margin:0;border-bottom:1px solid var(--line)}
+.pane-mount{min-height:0;flex:1;overflow:hidden}
+.pane-status{font-size:13px;padding:6px 10px}
+@media(max-width:840px){.file-tabs{display:flex}.file-panes{grid-template-columns:minmax(0,1fr)}}
 </style>
 </head>
 <body>
@@ -140,7 +156,7 @@ footer p{max-width:76ch;margin-top:5px}
   <div class="files">
     <section class="file" aria-labelledby="title-0">
       <div class="source-line">
-        <div><h2 id="title-0">File 1</h2><p class="filename" id="name-0">No file selected</p></div>
+        <div><h2 id="title-0">File 1</h2><p class="filename" id="name-0">No file selected</p><p id="extracted-0" class="note" hidden></p></div>
         <label class="choose">Choose file<input type="file" id="file-0" aria-label="Choose File 1"></label>
       </div>
       <label class="worksheet" id="sheet-label-0" hidden>Worksheet <select id="sheet-0" aria-label="File 1 worksheet"></select></label>
@@ -148,7 +164,7 @@ footer p{max-width:76ch;margin-top:5px}
     </section>
     <section class="file" aria-labelledby="title-1">
       <div class="source-line">
-        <div><h2 id="title-1">File 2</h2><p class="filename" id="name-1">No file selected</p></div>
+        <div><h2 id="title-1">File 2</h2><p class="filename" id="name-1">No file selected</p><p id="extracted-1" class="note" hidden></p></div>
         <label class="choose">Choose file<input type="file" id="file-1" aria-label="Choose File 2"></label>
       </div>
       <label class="worksheet" id="sheet-label-1" hidden>Worksheet <select id="sheet-1" aria-label="File 2 worksheet"></select></label>
@@ -167,8 +183,9 @@ footer p{max-width:76ch;margin-top:5px}
   </div>
 
   <section id="comparison" aria-labelledby="diff-title" hidden>
-    <div class="bar">
-      <div><h2 id="diff-title">Differences</h2><div class="stats" id="filters" role="group" aria-label="Filter comparison"></div></div>
+    <div class="bar comparison-heading">
+      <div><h2 id="diff-title">Comparison</h2><p id="row-summary" class="note"></p></div>
+      <div class="settings">
       <details id="key-picker">
         <summary id="match-label">Match rows by worksheet row</summary>
         <div class="key-panel">
@@ -178,13 +195,46 @@ footer p{max-width:76ch;margin-top:5px}
           <p id="key-error" role="status"></p>
         </div>
       </details>
+      <details id="field-picker" hidden>
+        <summary id="field-label">Compared fields</summary>
+        <div class="key-panel">
+          <label class="option-search">Find a field <input id="field-search" type="search" autocomplete="off"></label>
+          <div class="key-actions"><button id="select-fields" type="button">Select all</button><button id="clear-fields" type="button">Clear</button></div>
+          <div id="fields" class="key-options"></div>
+          <label class="score-switch"><input id="similarity" type="checkbox"> Show Jaro–Winkler similarity on short text changes</label>
+          <div class="key-actions"><button id="apply-fields" type="button">Apply fields</button></div>
+          <p id="field-error" role="status"></p>
+        </div>
+      </details>
+      </div>
     </div>
+    <div class="stats" id="filters" role="group" aria-label="Filter differences"></div>
+    <div class="stats" id="agreement" role="group" aria-label="Filter paired rows by agreement"></div>
     <div id="schema"></div>
     <details id="issues" hidden>
       <summary id="issue-summary"></summary>
       <div class="preview-actions"><button class="plank-button" id="open-issues" type="button">Open key issues in Plank</button></div>
       <div id="issue-rows"></div>
     </details>
+    <div class="view-switch diff-tools" id="view-switch" role="group" aria-label="Results view" hidden>
+      <button id="view-differences" type="button" aria-pressed="true">Differences</button>
+      <button id="view-all" type="button" aria-pressed="false">All rows</button>
+      <button id="view-files" type="button" aria-pressed="false">Files side by side</button>
+    </div>
+    <div class="file-view" id="file-view" hidden>
+      <div class="diff-tools file-tabs" role="group" aria-label="Choose a file">
+        <button id="view-file-0" type="button" aria-pressed="true">File 1</button>
+        <button id="view-file-1" type="button" aria-pressed="false">File 2</button>
+      </div>
+      <div class="file-panes">
+        <section class="plank-pane" id="file-pane-0" aria-labelledby="pane-label-0">
+          <h3 id="pane-label-0">File 1</h3><p id="pane-status-0" class="pane-status" role="status" hidden></p><div id="pane-mount-0" class="pane-mount"></div>
+        </section>
+        <section class="plank-pane" id="file-pane-1" aria-labelledby="pane-label-1">
+          <h3 id="pane-label-1">File 2</h3><p id="pane-status-1" class="pane-status" role="status" hidden></p><div id="pane-mount-1" class="pane-mount"></div>
+        </section>
+      </div>
+    </div>
     <div class="result-tools" id="result-tools" hidden>
       <div class="diff-tools" id="text-layout" role="group" aria-label="Text diff layout" hidden>
         <button id="text-split" type="button" aria-pressed="true">Side by side</button>
@@ -209,9 +259,9 @@ footer p{max-width:76ch;margin-top:5px}
   <footer>
     <details>
       <summary>What this compares</summary>
-      <p class="note">Open Excel (.xlsx or .xlsm), CSV, TSV, Parquet, an RDS data frame, or a UTF-8 text file. Excel and delimited tables use the first row for column names.</p>
+      <p class="note">Open Excel (.xlsx or .xlsm), CSV, TSV, Parquet, an RDS data frame, Word (.docx), a searchable PDF, or a UTF-8 text file. Excel and delimited tables use the first row for column names.</p>
       <p class="note">Added and removed describe changes from File 1 to File 2.</p>
-      <p class="note">Key values match after trimming surrounding spaces. Rows with missing or ambiguous keys appear separately. Types and values are reported separately.</p>
+      <p class="note">Key values match after trimming surrounding spaces. Rows with missing or ambiguous keys appear separately. Types and values are reported separately. Agreement uses selected fields with a value on at least one side. Rows different includes changed values and rows present in only one file.</p>
       <p class="note">Files are processed on this device. RDS import downloads a browser R runtime when first needed. A review contains the differences and their context. A full comparison contains both selected inputs.</p>
     </details>
   </footer>
@@ -222,6 +272,9 @@ footer p{max-width:76ch;margin-top:5px}
   <div id="viewer-mount"></div>
 </dialog>
 <script type="text/plain" id="plank-assets">/* PLANK ASSETS */</script>
+<script type="text/plain" id="word-reader">/* WORD READER */</script>
+<script type="text/plain" id="pdf-reader">/* PDF READER */</script>
+<script type="text/plain" id="pdf-worker">/* PDF WORKER */</script>
 <script type="application/json" id="embedded">null</script>
 <!-- LICENSE -->
 <script>

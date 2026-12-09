@@ -1,5 +1,6 @@
-import { compareColumns, diffTables } from './table-diff.js';
+import { compareColumns } from './table-diff.js';
 import { diffText } from './text-diff.js';
+import { shortTextSimilarity } from './similarity.js';
 
 export function encode(type, value, formula = '') {
   return value == null && !formula ? '' : JSON.stringify([type, value, formula]);
@@ -98,14 +99,19 @@ export function suggestKey(tables, common) {
     }));
 }
 
+const typeCache = new WeakMap();
+
 function columnTypes(table) {
+  if (typeCache.has(table)) return typeCache.get(table);
   const types = table.columns.map((_, i) => new Set(
     table.types?.[i] && table.types[i] !== 'Mixed' ? [table.types[i]] : []
   ));
   for (const row of table.rows) row.forEach((cell, i) => {
     if (cell) types[i].add(decode(cell)[0]);
   });
-  return Object.fromEntries(table.columns.map((name, i) => [name, [...types[i]].sort().join(' / ') || 'Unspecified']));
+  const columns = Object.fromEntries(table.columns.map((name, i) => [name, [...types[i]].sort().join(' / ') || 'Unspecified']));
+  typeCache.set(table, columns);
+  return columns;
 }
 
 function difference(before, after) {
@@ -117,7 +123,73 @@ function difference(before, after) {
   return 'value';
 }
 
-export function compare(tables, keys = []) {
+export function availableFields(tables, keys = []) {
+  const identifiers = new Set(keys);
+  return [...new Set(tables.flatMap(table => table.columns))].filter(name => !identifiers.has(name));
+}
+
+function pairedRows(tables, keys) {
+  const ids = tables.map(table => keysFor(table, keys));
+  const duplicates = ids.map(repeated);
+  const issues = [];
+  const groups = ids.map((values, side) => {
+    const index = new Map();
+    values.forEach((id, ordinal) => {
+      if (id !== null && !duplicates.some(set => set.has(id))) index.set(id, ordinal);
+      else issues.push({
+        side, number: tables[side].numbers[ordinal], ordinal,
+        key: id === null ? '' : JSON.parse(id).join(' · '),
+        reason: id === null ? 'Missing or non-scalar key' :
+          duplicates[side].has(id) ? 'Duplicate key' : 'Duplicate key in the other file',
+      });
+    });
+    return index;
+  });
+  const [left, right] = groups;
+  const label = id => keys.length ? JSON.parse(id).join(' · ') : 'Row ' + JSON.parse(id)[0];
+  const pairs = Array.from(left, ([id, ordinal]) => {
+    const other = right.get(id) ?? null;
+    return { indices: [ordinal, other], key: label(id), status: other === null ? 'removed' : 'same' };
+  });
+  for (const [id, ordinal] of right) {
+    if (!left.has(id)) pairs.push({ indices: [null, ordinal], key: label(id), status: 'added' });
+  }
+  return { pairs, issues };
+}
+
+function fieldReader(tables, fields) {
+  const indices = tables.map(table => new Map(table.columns.map((field, i) => [field, i])));
+  return (row, callback) => {
+    const [left, right] = row.indices;
+    const a = tables[0].rows[left], b = tables[1].rows[right];
+    for (const name of fields) callback(name, a?.[indices[0].get(name)] ?? '', b?.[indices[1].get(name)] ?? '');
+  };
+}
+
+function rowLocation(tables, row) {
+  const [left, right] = row.indices;
+  return {
+    key: row.key, status: row.status, agreement: row.agreement,
+    original: tables[0].numbers[left], output: tables[1].numbers[right],
+    ...(row.issue ? { issue: row.issue } : {}),
+  };
+}
+
+export function allRowEntries(tables, fields, rows, textSimilarity = false) {
+  const visit = fieldReader(tables, fields);
+  return rows.map(row => {
+    const cells = [];
+    visit(row, (name, before, after) => {
+      const reason = difference(before, after);
+      const score = textSimilarity && row.agreement && reason === 'value' ?
+        shortTextSimilarity(decode(before), decode(after)) : null;
+      cells.push(score === null ? [name, before, after, reason] : [name, before, after, reason, score]);
+    });
+    return { ...rowLocation(tables, row), fields: cells };
+  });
+}
+
+export function compare(tables, keys = [], { fields = null, textSimilarity = false, includeRows = false } = {}) {
   const [original, revised] = tables;
   const columns = compareColumns(original, revised);
   const shared = new Set(columns.common);
@@ -126,59 +198,69 @@ export function compare(tables, keys = []) {
   columns.types = columns.common.filter(name => types[0][name] !== types[1][name])
     .map(name => ({ name, original: types[0][name], revised: types[1][name] }));
 
-  let internal = '__plank_key__';
-  while (tables.some(table => table.columns.includes(internal))) internal += '_';
-  const ids = tables.map(table => keysFor(table, keys));
-  const duplicates = ids.map(repeated);
-  const issues = [];
-  const inputs = tables.map((table, side) => {
-    const rows = [], numbers = new Map();
-    table.rows.forEach((row, index) => {
-      const id = ids[side][index];
-      const number = table.numbers[index];
-      if (id === null || duplicates.some(set => set.has(id))) {
-        const reason = id === null ? 'Missing or non-scalar key' : (
-          duplicates[side].has(id) ? 'Duplicate key' : 'Duplicate key in the other file'
-        );
-        issues.push({ side, number, key: id === null ? '' : JSON.parse(id).join(' · '), reason });
-      } else {
-        const entry = [...row, id];
-        rows.push(entry);
-        numbers.set(entry, number);
+  const available = availableFields(tables, keys);
+  if (fields !== null) {
+    if (!Array.isArray(fields)) throw new Error('Choose compared fields from the two inputs.');
+    const allowed = new Set(available);
+    const invalid = fields.filter(field => !allowed.has(field));
+    if (invalid.length) throw new Error('Compared fields are missing or used as keys: ' + invalid.join(', '));
+  }
+  const chosen = fields === null ? available : [...new Set(fields)];
+  const { pairs, issues } = pairedRows(tables, keys);
+  const visit = fieldReader(tables, chosen);
+  const counts = { changed: 0, added: 0, removed: 0, type: 0, same: 0 };
+  const agreements = { exact: 0, partial: 0, none: 0, unscored: 0 };
+  const entries = [];
+  for (const row of pairs) {
+    const paired = row.status === 'same';
+    let compared = 0, matches = 0;
+    const cells = [];
+    visit(row, (name, before, after) => {
+      if (!before && !after) return;
+      const reason = difference(before, after);
+      if (paired) {
+        compared++;
+        if (reason !== 'value') matches++;
+      }
+      if (reason) {
+        const score = paired && textSimilarity && reason === 'value' ?
+          shortTextSimilarity(decode(before), decode(after)) : null;
+        cells.push(score === null ? [name, before, after, reason] : [name, before, after, reason, score]);
       }
     });
-    return { columns: [...table.columns, internal], rows, numbers };
-  });
-
-  const diff = diffTables(...inputs, { key: internal });
-  const counts = { changed: 0, added: 0, removed: 0, type: 0, same: 0 };
-  const entries = [];
-  for (const row of diff.rows) {
-    const before = name => row.a?.[diff.aIndex[name]] ?? '';
-    const after = name => row.b?.[diff.bIndex[name]] ?? '';
-    const candidates = row.a && row.b ? [
-      ...row.changed, ...columns.removed.filter(before), ...columns.added.filter(after),
-    ] : row.a ? original.columns.filter(before) : revised.columns.filter(after);
-    const fields = candidates.flatMap(name => {
-      const old = before(name), next = after(name), reason = difference(old, next);
-      return reason ? [[name, old, next, reason]] : [];
-    });
-    let status = row.status;
-    if (row.a && row.b) status = fields.some(field => field[3] === 'value') ? 'changed' : fields.length ? 'type' : 'same';
-    counts[status]++;
-    if (status === 'same') continue;
-    entries.push({
-      status,
-      key: keys.length ? JSON.parse(row.key).join(' · ') : 'Row ' + JSON.parse(row.key)[0],
-      original: inputs[0].numbers.get(row.a),
-      output: inputs[1].numbers.get(row.b),
-      fields,
-    });
+    if (paired) {
+      const category = compared === 0 ? 'unscored' : matches === compared ? 'exact' : matches ? 'partial' : 'none';
+      row.agreement = { matches, compared, category };
+      agreements[category]++;
+      row.status = compared !== matches ? 'changed' : cells.length ? 'type' : 'same';
+    }
+    counts[row.status]++;
+    if (row.status !== 'same') entries.push({ ...rowLocation(tables, row), fields: cells });
   }
-  return { keys, columns, entries, counts, issues, rowCounts: tables.map(table => table.rows.length) };
+
+  const rows = includeRows ? pairs.concat(issues.map(issue => ({
+    status: 'issue', key: issue.key || 'Row ' + issue.number, issue: issue.reason,
+    indices: issue.side ? [null, issue.ordinal] : [issue.ordinal, null],
+  }))) : undefined;
+  return {
+    keys, fields: chosen, textSimilarity, columns, entries, counts, agreements,
+    paired: counts.same + counts.changed + counts.type,
+    different: counts.changed + counts.added + counts.removed,
+    issues: issues.map(({ ordinal, ...issue }) => issue),
+    rowCounts: tables.map(table => table.rows.length),
+    ...(includeRows ? { rows } : {}),
+  };
 }
 
-export function compareText(original, revised) {
+export function normalizeDocumentText(text) {
+  return text.replace(/\r\n?/g, '\n').replace(/[ \t]+$/gm, '').trim();
+}
+
+export function compareText(original, revised, { documents = false } = {}) {
+  if (documents) {
+    original = normalizeDocumentText(original);
+    revised = normalizeDocumentText(revised);
+  }
   const diff = diffText(original, revised);
   let cursor = 0;
   const groups = diff.hunks.map(({ start, end }) => {

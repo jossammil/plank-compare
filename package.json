@@ -1,6 +1,6 @@
 {
   "name": "plank-compare",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -11,7 +11,9 @@
     "fflate": "0.8.3",
     "fzstd": "0.1.1",
     "hyparquet": "1.33.0",
-    "hyparquet-writer": "0.18.0"
+    "hyparquet-writer": "0.18.0",
+    "mammoth": "1.13.1",
+    "pdfjs-dist": "6.5.438"
   },
   "devDependencies": {
     "esbuild": "0.28.2"

@@ -1,6 +1,7 @@
 import { readParquet } from './parquet.js';
 import { fromColumns, parseDelimited } from './engine.js';
 import { openWorkbook } from './workbook.js';
+import { readDocument } from './documents.js';
 import frameCode from '../inst/app/frame.R';
 
 const webRBase = 'https://webr.r-wasm.org/v0.6.1/';
@@ -69,8 +70,10 @@ export async function openFile(file) {
   const bytes = await file.arrayBuffer();
   if (extension === 'xlsx' || extension === 'xlsm') return openWorkbook(name, new Uint8Array(bytes));
   if (extension === 'rds') return asFile(name, 'R data frame', await readRds(bytes));
-  if (['xls', 'xlsb', 'zip', 'pdf', 'doc', 'docx', 'rdata', 'rda'].includes(extension)) {
-    throw new Error('Choose Excel (.xlsx), CSV, TSV, Parquet, RDS, or a UTF-8 text file.');
+  if (extension === 'pdf' || extension === 'docx') return readDocument(name, bytes, extension);
+  if (extension === 'doc') throw new Error('Save this Word file as .docx before comparing it.');
+  if (['xls', 'xlsb', 'zip', 'rdata', 'rda'].includes(extension)) {
+    throw new Error('Choose Excel (.xlsx), CSV, TSV, Parquet, RDS, Word (.docx), PDF, or a UTF-8 text file.');
   }
   const text = decoder.decode(bytes);
   if (text.includes('\u0000')) throw new Error('This file is binary or uses an unsupported text encoding.');

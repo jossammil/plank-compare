@@ -14,41 +14,53 @@ function loadViewer() {
   script.remove();
 }
 
-export function setupPlankPreview() {
-  const dialog = document.getElementById('viewer-dialog');
-  const status = document.getElementById('viewer-status');
-  const mount = document.getElementById('viewer-mount');
+export function createPlankPane(mount, status) {
   let request = 0;
   function reset() {
+    request++;
     mount.pqshell?.destroy();
     mount.replaceChildren();
+    status.hidden = true;
   }
-  document.getElementById('viewer-close').onclick = () => dialog.close();
-  dialog.addEventListener('close', () => {
-    request++;
+  async function open(table, name, dark) {
     reset();
-  });
-
-  return async function openPreview(table, name, dark) {
-    if (!table.columns.length) return;
-    const current = ++request;
+    if (!table.columns.length) {
+      status.textContent = 'There are no columns to display.';
+      status.hidden = false;
+      return;
+    }
+    const current = request;
     status.textContent = 'Opening in Plank…';
     status.hidden = false;
-    if (!dialog.open) dialog.showModal();
-    // Yield a frame so the dialog can paint before building wide tables.
+    // The viewer measures its pane, so let the browser paint it first.
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-    if (!dialog.open || request !== current) return;
+    if (request !== current) return;
     try {
       loadViewer();
-      reset();
       const file = new File([previewParquet(table)], name, { type: 'application/vnd.apache.parquet' });
       window.Plank.mount(mount, { title: name, theme: dark ? 'dark' : 'light' });
-      await mount.pqshell.openFiles([file]);
-      if (request !== current) return;
-      if (mount.pqshell.active < 0) throw new Error('The selected preview could not be opened.');
+      const viewer = mount.pqshell;
+      await viewer.openFiles([file]);
+      if (request !== current) {
+        viewer.destroy();
+        return;
+      }
+      if (viewer.active < 0) throw new Error('The selected preview could not be opened.');
       status.hidden = true;
     } catch (error) {
       if (request === current) status.textContent = error.message;
     }
+  }
+  return { open, reset, refresh: () => mount.plank?.refreshLook?.() };
+}
+
+export function setupPlankPreview() {
+  const dialog = document.getElementById('viewer-dialog');
+  const pane = createPlankPane(document.getElementById('viewer-mount'), document.getElementById('viewer-status'));
+  document.getElementById('viewer-close').onclick = () => dialog.close();
+  dialog.addEventListener('close', pane.reset);
+  return (table, name, dark) => {
+    if (!dialog.open) dialog.showModal();
+    return pane.open(table, name, dark);
   };
 }

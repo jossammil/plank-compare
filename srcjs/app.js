@@ -1,7 +1,7 @@
-import { compare, compareText, decode, encode, suggestKey } from './engine.js';
+import { allRowEntries, availableFields, compare, compareText, decode, encode, suggestKey } from './engine.js';
 import { compareColumns } from './table-diff.js';
 import { openFile } from './import.js';
-import { setupPlankPreview } from './plank-preview.js';
+import { createPlankPane, setupPlankPreview } from './plank-preview.js';
 import { asText, diffTable, issueTable, lineTable, previewValue, textDiffTable } from './preview-data.js';
 import { splitLines } from './text-diff.js';
 
@@ -13,13 +13,21 @@ const selected = ['', ''];
 const pending = [0, 0];
 const errors = ['', ''];
 const modes = { changed: 'Changed', added: 'Added', removed: 'Removed', type: 'Type only' };
-const pageSize = 50;
+const categories = { exact: 'All selected values match', partial: 'Partial match', none: 'No selected values match', unscored: 'No values to compare' };
+const narrow = matchMedia('(max-width: 840px)');
+const filePanes = [0, 1].map(side => createPlankPane($('pane-mount-' + side), $('pane-status-' + side)));
+let fileViewInput;
+let filePaneLoaded = [false, false];
+let fileSide = 0;
 let themeStorage;
 try { themeStorage = localStorage; } catch { /* local file without storage */ }
 let embedded = JSON.parse($('embedded').textContent);
 let example = !embedded;
 let locked = embedded?.scope === 'review';
 let keys = embedded?.keys ?? [];
+let selectedFields = embedded?.fields ?? embedded?.result?.fields ?? null;
+let textSimilarity = embedded?.textSimilarity ?? embedded?.result?.textSimilarity ?? false;
+let view = !locked && ['all', 'files'].includes(embedded?.view) ? embedded.view : 'differences';
 let filter = 'all';
 let page = 0;
 let kind = embedded?.mode ?? 'table';
@@ -51,10 +59,12 @@ $('theme').onclick = () => {
   const theme = darkTheme() ? 'light' : 'terminal';
   applyTheme(theme);
   try { themeStorage?.setItem('plank-compare-theme', theme); } catch { /* optional preference */ }
+  fileViewInput = undefined;
+  if (view === 'files' && input && !$('comparison').hidden) paintFileView();
 };
 
 function fromPayload(label, data) {
-  if (typeof data === 'string') return { name: label.name, text: data };
+  if (typeof data === 'string') return { name: label.name, text: data, document: label.document };
   return { name: label.name, sheets: [label.sheet], get: () => data };
 }
 
@@ -72,6 +82,10 @@ function putSource(side, expandPreview = false) {
   const label = locked ? embedded.labels[side] : null;
   const select = $('sheet-' + side);
   $('name-' + side).textContent = label?.name ?? source?.name ?? 'No file selected';
+  const extraction = label?.document ?? source?.document;
+  const note = $('extracted-' + side);
+  note.hidden = !extraction;
+  note.textContent = extraction ? extractionNote(extraction) : '';
   const sheets = label?.sheet ? [label.sheet] : source?.sheets ?? [];
   select.replaceChildren(...sheets.map(sheet => h('option', sheet, { value: sheet })));
   select.value = label?.sheet ?? selected[side];
@@ -79,6 +93,18 @@ function putSource(side, expandPreview = false) {
   $('sheet-label-' + side).hidden = !sheets.length || !/\.xls[mx]$/i.test(label?.name ?? source?.name ?? '');
   $('file-' + side).closest('label').hidden = locked;
   paintPreview(side, expandPreview);
+}
+
+function extractionNote(document) {
+  const pages = document.missingPages ?? [];
+  return 'Extracted ' + document.format + ' text' +
+    (pages.length ? ' · pages without extractable text: ' + pages.join(', ') : '');
+}
+
+function sourceTitle(side) {
+  const source = sources[side];
+  return `File ${side + 1} · ${source.name}` +
+    (/\.xls[mx]$/i.test(source.name) && selected[side] ? ' · ' + selected[side] : '');
 }
 
 function paintPreview(side, expand) {
@@ -102,8 +128,7 @@ function paintPreview(side, expand) {
   const count = isText ? `first ${table.rows.length.toLocaleString()} ${table.rows.length === 1 ? 'line' : 'lines'}` :
     `${table.rows.length.toLocaleString()} rows × ${table.columns.length.toLocaleString()} columns`;
   const open = h('button', 'Open in Plank', { type: 'button', class: 'plank-button', 'aria-label': `Open File ${side + 1} in Plank` });
-  const title = `File ${side + 1} · ${source.name}` +
-    (/\.xls[mx]$/i.test(source.name) && selected[side] ? ' · ' + selected[side] : '');
+  const title = sourceTitle(side);
   open.disabled = !table.columns.length;
   open.onclick = () => { openPlank(isText ? lineTable(source.text) : table, title, darkTheme()); };
   const tools = h('div', null, { class: 'preview-actions' });
@@ -152,7 +177,7 @@ function empty(text, error = false) {
 }
 
 function run({ auto = false, negotiate = false } = {}) {
-  $('key-picker').open = false;
+  $('key-picker').open = $('field-picker').open = false;
   filter = 'all';
   page = 0;
   const details = errors.filter(Boolean).join('\n');
@@ -163,6 +188,9 @@ function run({ auto = false, negotiate = false } = {}) {
   }
   if (!sources.every(Boolean)) {
     $('mode-label').hidden = true;
+    input = undefined;
+    filePanes.forEach(pane => pane.reset());
+    fileViewInput = undefined;
     empty(details || 'Choose File 1 and File 2.', Boolean(details));
     return;
   }
@@ -184,10 +212,11 @@ function run({ auto = false, negotiate = false } = {}) {
         keys = suggested ? [suggested] : null;
       }
       if (!keys) { showMatching(); return; }
-      result = compare(input, keys);
+      result = computeTable(keys);
     } else if (kind === 'text' && textPair) {
+      if (view === 'all') view = 'differences';
       input = sources.map(source => source.text);
-      result = compareText(...input);
+      result = compareText(...input, { documents: sources.some(source => source.document) });
     } else {
       throw new Error('Choose two tables or two text files. CSV and TSV can also be compared as text.');
     }
@@ -197,41 +226,98 @@ function run({ auto = false, negotiate = false } = {}) {
   }
 }
 
+function computeTable(matchKeys) {
+  const available = new Set(availableFields(input, matchKeys));
+  if (selectedFields !== null) selectedFields = selectedFields.filter(field => available.has(field));
+  return compare(input, matchKeys, { fields: selectedFields, textSimilarity, includeRows: true });
+}
+
 function showMatching() {
   empty('Choose matching columns or use row position.');
   $('comparison').hidden = false;
   $('diff-title').textContent = 'Match rows';
+  $('row-summary').textContent = '';
   $('key-picker').hidden = false;
   $('key-picker').open = true;
-  $('schema').replaceChildren();
-  $('filters').replaceChildren();
+  $('field-picker').hidden = true;
+  for (const id of ['schema', 'filters', 'agreement']) $(id).replaceChildren();
   $('table-frame').hidden = $('pager').hidden = $('text-result').hidden = $('result-tools').hidden = true;
   $('empty-result').hidden = $('issues').hidden = true;
+  if (view === 'all') view = 'differences';
   setKeys(compareColumns(...input).common);
+  paintView();
 }
 
 function paint() {
-  $('diff-title').textContent = 'Differences';
+  $('diff-title').textContent = kind === 'table' ? 'Comparison' : 'Text comparison';
   $('comparison').hidden = false;
   $('save-full').disabled = locked;
   $('save-review').disabled = false;
   const context = example ? 'Fictional example · ' : locked ? 'Saved review · ' : embedded ? 'Saved comparison · ' : '';
-  $('key-picker').hidden = kind !== 'table' || locked;
+  $('key-picker').hidden = $('field-picker').hidden = kind !== 'table' || locked;
   if (kind === 'table') {
     const [left, right] = result.rowCounts;
     message(context + `File 1 · ${left.toLocaleString()} rows  /  File 2 · ${right.toLocaleString()} rows`);
+    $('row-summary').textContent = result.paired == null ? '' :
+      `${result.paired.toLocaleString()} paired rows · ${result.fields.length.toLocaleString()} compared fields`;
     setKeys();
+    if (!locked) paintFields();
     paintSchema();
     paintIssues();
-    paintTable();
-    $('text-result').hidden = true;
+    paintSummary();
   } else {
+    $('row-summary').textContent = '';
     $('issues').hidden = true;
-    $('schema').replaceChildren();
-    $('filters').replaceChildren();
-    $('table-frame').hidden = $('pager').hidden = true;
+    for (const id of ['schema', 'filters', 'agreement']) $(id).replaceChildren();
     message(context + `${result.added.toLocaleString()} ${result.added === 1 ? 'line' : 'lines'} added · ${result.removed.toLocaleString()} ${result.removed === 1 ? 'line' : 'lines'} removed`);
-    paintText();
+  }
+  paintView();
+}
+
+function setView(next, selection = 'all') {
+  view = next;
+  if (next === 'files' || next === 'all') {
+    for (const side of [0, 1]) $('preview-' + side).open = false;
+  }
+  filter = selection;
+  page = 0;
+  if (kind === 'table' && result) paintSummary();
+  paintView();
+}
+
+function paintView() {
+  $('view-switch').hidden = locked;
+  $('view-all').hidden = kind !== 'table';
+  $('view-all').disabled = !result;
+  ['differences', 'all', 'files'].forEach(name =>
+    $('view-' + name).setAttribute('aria-pressed', String(view === name))
+  );
+  $('file-view').hidden = view !== 'files';
+  for (const id of ['text-result', 'table-frame', 'pager', 'result-tools', 'empty-result']) $(id).hidden = true;
+  if (view === 'files') paintFileView();
+  else if (result && kind === 'table') paintTable();
+  else if (result) paintText();
+}
+
+function paintFileView() {
+  if (input !== fileViewInput) {
+    filePanes.forEach(pane => pane.reset());
+    fileViewInput = input;
+    filePaneLoaded = [false, false];
+  }
+  for (const side of [0, 1]) {
+    const visible = !narrow.matches || fileSide === side;
+    $('file-pane-' + side).hidden = !visible;
+    $('view-file-' + side).setAttribute('aria-pressed', String(fileSide === side));
+    if (!visible) continue;
+    if (filePaneLoaded[side]) {
+      requestAnimationFrame(filePanes[side].refresh);
+      continue;
+    }
+    filePaneLoaded[side] = true;
+    const title = sourceTitle(side);
+    $('pane-label-' + side).textContent = title;
+    filePanes[side].open(kind === 'table' ? input[side] : lineTable(input[side]), title, darkTheme());
   }
 }
 
@@ -251,7 +337,7 @@ function setKeys(columns = result.columns.common) {
 
 function selectKeys(next) {
   try {
-    result = compare(input, next);
+    result = computeTable(next);
     keys = next;
     filter = 'all';
     page = 0;
@@ -263,10 +349,47 @@ function selectKeys(next) {
   }
 }
 
+function paintFields() {
+  const available = availableFields(input, keys);
+  const picked = new Set(result.fields);
+  $('field-label').textContent = 'Compared fields · ' + picked.size + ' of ' + available.length;
+  const items = available.map(name => {
+    const label = h('label');
+    const check = h('input', null, { value: name, type: 'checkbox' });
+    check.checked = picked.has(name);
+    label.append(check, document.createTextNode(name));
+    return label;
+  });
+  $('fields').replaceChildren(...items);
+  $('field-search').value = '';
+  $('similarity').checked = textSimilarity;
+  $('field-error').textContent = '';
+}
+
+function applyFields() {
+  const matching = [...$('fields').querySelectorAll('input')];
+  const picked = matching.filter(field => field.checked).map(field => field.value);
+  selectedFields = picked.length === matching.length ? null : picked;
+  textSimilarity = $('similarity').checked;
+  try {
+    result = computeTable(keys);
+    filter = 'all';
+    page = 0;
+    $('field-picker').open = false;
+    paint();
+  } catch (error) {
+    $('field-error').textContent = error.message;
+  }
+}
+
 function paintSchema() {
   const { columns } = result;
   const details = [];
-  if (locked) details.push(h('p', keys.length ? 'Matched by ' + keys.join(' + ') : 'Matched by row position'));
+  if (locked) {
+    details.push(h('p', keys.length ? 'Matched by ' + keys.join(' + ') : 'Matched by row position'));
+    if (result.fields) details.push(h('p', result.fields.length ? 'Compared fields · ' + result.fields.join(', ') : 'No fields selected'));
+    if (result.textSimilarity) details.push(h('p', 'Jaro–Winkler similarity shown for short text changes.'));
+  }
   if (columns.removed.length) details.push(h('p', 'Columns only in File 1 · ' + columns.removed.join(', ')));
   if (columns.added.length) details.push(h('p', 'Columns only in File 2 · ' + columns.added.join(', ')));
   if (columns.reordered) details.push(h('p', 'Shared columns are in a different order.'));
@@ -319,52 +442,91 @@ function valueCell(raw, style) {
 
 function group(entry, target) {
   const header = h('tr', null, { class: 'group' });
-  const title = h('th', modes[entry.status] + ' · ' + entry.key, { colspan: '3' });
+  const name = modes[entry.status] ?? (entry.status === 'same' ? 'Unchanged' : 'Key issue');
+  const title = h('th', name + ' · ' + entry.key, { colspan: '3' });
   const positions = [entry.original != null && 'File 1 row ' + entry.original,
     entry.output != null && 'File 2 row ' + entry.output].filter(Boolean);
   title.append(h('span', positions.join(' · '), { class: 'loc' }));
+  if (entry.agreement) {
+    const { matches, compared } = entry.agreement;
+    const score = compared ? `${matches} of ${compared} fields · ${Math.round(100 * matches / compared)}%` : 'No values to compare';
+    title.append(h('span', score, { class: 'score' }));
+  }
+  if (entry.issue) title.append(h('span', entry.issue, { class: 'score' }));
   header.append(title);
   target.append(header);
-  for (const [name, before, after, reason] of entry.fields) {
+  for (const [name, before, after, reason, score] of entry.fields) {
     const row = h('tr', null, { class: entry.status });
     const title = h('th', name, { scope: 'row' });
     if (reason === 'type') title.append(h('span', 'Type differs', { class: 'kind' }));
-    row.append(title, valueCell(before, reason === 'type' ? '' : 'before'), valueCell(after, reason === 'type' ? '' : 'after'));
+    if (score != null) title.append(h('span', score + '% text similarity', { class: 'kind', title: 'Jaro–Winkler similarity' }));
+    row.append(title, valueCell(before, reason === 'value' ? 'before' : ''), valueCell(after, reason === 'value' ? 'after' : ''));
     target.append(row);
   }
 }
 
-function paintTable() {
-  const focus = $('filters').contains(document.activeElement) && document.activeElement.dataset.filter;
-  const buttons = Object.entries({ all: 'All differences', ...modes }).map(([id, label]) => {
-    const count = id === 'all' ? result.entries.length : result.counts[id];
-    const button = h('button', label + ' ' + count.toLocaleString(),
-      { type: 'button', 'data-filter': id, 'aria-pressed': String(id === filter) });
-    button.onclick = () => { filter = id; page = 0; paintTable(); };
-    return button;
+function summaryButton(label, count, targetView, targetFilter, options = {}) {
+  const { disabled = false, title = '' } = options;
+  const button = h('button', label + ' ' + count.toLocaleString(), {
+    type: 'button', 'data-filter': targetFilter,
+    'aria-pressed': String(view === targetView && filter === targetFilter), title,
   });
-  $('filters').replaceChildren(...buttons, h('span', result.counts.same.toLocaleString() + ' unchanged', { class: 'note' }));
-  if (focus) buttons.find(button => button.dataset.filter === focus)?.focus();
+  button.disabled = disabled;
+  button.onclick = () => setView(targetView, targetFilter);
+  return button;
+}
+
+function paintSummary() {
+  const active = document.activeElement?.dataset.filter;
+  const buttons = [
+    summaryButton('Total rows different', result.different ?? result.counts.changed + result.counts.added + result.counts.removed,
+      'differences', result.counts.type ? 'different' : 'all',
+      { title: 'Changed values plus rows present on only one side. Type-only differences have their own count.' }),
+    ...(result.counts.type ? [summaryButton('All differences', result.entries.length, 'differences', 'all')] : []),
+    ...Object.entries(modes).map(([id, label]) => summaryButton(label, result.counts[id], 'differences', id)),
+  ];
+  $('filters').replaceChildren(...buttons);
+  const agreements = Object.entries(categories).map(([id, label]) =>
+    summaryButton(label, result.agreements?.[id] ?? 0, locked ? 'differences' : 'all', 'agreement:' + id, {
+      disabled: locked && (id === 'exact' || id === 'unscored'),
+      title: locked && (id === 'exact' || id === 'unscored') ? 'Open a full comparison to see all paired rows.' : '',
+    })
+  );
+  $('agreement').replaceChildren(...(result.agreements ? agreements : []));
+  [...buttons, ...agreements].find(button => button.dataset.filter === active)?.focus();
+}
+
+function filteredRows() {
+  if (view === 'all') {
+    const category = filter.split(':')[1];
+    return category ? result.rows.filter(row => row.agreement?.category === category) : result.rows;
+  }
+  if (filter === 'all') return result.entries;
+  if (filter.startsWith('agreement:')) return result.entries.filter(entry => entry.agreement?.category === filter.split(':')[1]);
+  if (filter === 'different') return result.entries.filter(entry => entry.status !== 'type');
+  return result.entries.filter(entry => entry.status === filter);
+}
+
+function paintTable() {
   const rows = filteredRows();
-  $('result-tools').hidden = !rows.length;
+  const all = view === 'all';
+  const pageSize = all ? 15 : 50;
+  $('result-tools').hidden = all || !rows.length;
   $('text-layout').hidden = true;
   const first = page * pageSize;
-  const visible = rows.slice(first, first + pageSize);
+  const slice = rows.slice(first, first + pageSize);
+  const visible = all ? allRowEntries(input, result.fields, slice, textSimilarity) : slice;
   const fragment = document.createDocumentFragment();
   visible.forEach(entry => group(entry, fragment));
   $('diff-rows').replaceChildren(fragment);
   $('table-frame').hidden = !rows.length;
-  $('table-frame').scrollTop = 0;
+  $('table-frame').setAttribute('aria-label', all ? 'All compared rows' : 'Workbook differences');
   $('empty-result').hidden = !!rows.length;
-  $('empty-result').textContent = filter === 'all' ? 'No differences among matched rows.' : 'No rows in this view.';
+  $('empty-result').textContent = !all && filter === 'all' ? 'No differences in the selected fields.' : 'No rows in this view.';
   $('pager').hidden = rows.length <= pageSize;
   $('previous').disabled = page === 0;
   $('next').disabled = first + pageSize >= rows.length;
   $('range').textContent = `${first + 1}–${first + visible.length} of ${rows.length.toLocaleString()} rows`;
-}
-
-function filteredRows() {
-  return filter === 'all' ? result.entries : result.entries.filter(entry => entry.status === filter);
 }
 
 function renderLine(line, side) {
@@ -425,7 +587,9 @@ async function load(side, file) {
   sources[side] = null;
   errors[side] = '';
   putSource(side);
-  empty(/\.rds$/i.test(file.name) ? 'Reading RDS. The browser R runtime may take a moment to start.' : 'Reading file…');
+  const loading = /\.rds$/i.test(file.name) ? 'Reading RDS. The browser R runtime may take a moment to start.' :
+    /\.(pdf|docx)$/i.test(file.name) ? 'Extracting document text…' : 'Reading file…';
+  empty(loading);
   try {
     const source = await openFile(file);
     if (request !== pending[side]) return;
@@ -442,11 +606,12 @@ async function load(side, file) {
 function save(scope) {
   if (!result || (locked && scope === 'full')) return;
   const labels = locked ? embedded.labels : sources.map((source, side) =>
-    ({ name: source.name, sheet: kind === 'table' ? selected[side] : '' }));
+    ({ name: source.name, sheet: kind === 'table' ? selected[side] : '', ...(source.document ? { document: source.document } : {}) }));
+  const { rows: allRows, ...review } = result;
   const payload = {
     version: 1, mode: kind, scope, labels, keys: kind === 'table' ? keys : [],
-    ...(kind === 'text' ? { layout: textLayout } : {}),
-    ...(scope === 'review' ? { result } : { data: input }),
+    ...(kind === 'text' ? { layout: textLayout } : { fields: result.fields, textSimilarity }),
+    ...(scope === 'review' ? { result: review } : { data: input, view }),
   };
   const copy = shell.cloneNode(true);
   copy.querySelector('#embedded').textContent = JSON.stringify(payload).replace(/</g, '\\u003c');
@@ -477,6 +642,20 @@ for (const side of [0, 1]) {
 $('mode').onchange = event => { kind = event.currentTarget.value; run(); };
 $('save-review').onclick = () => save('review');
 $('save-full').onclick = () => save('full');
+$('view-differences').onclick = () => setView('differences');
+$('view-all').onclick = () => setView('all');
+$('view-files').onclick = () => setView('files');
+for (const side of [0, 1]) $('view-file-' + side).onclick = () => { fileSide = side; paintFileView(); };
+narrow.addEventListener('change', () => {
+  if (view === 'files' && input && !$('comparison').hidden) paintFileView();
+});
+$('field-search').oninput = event => {
+  const query = event.currentTarget.value.trim().toLowerCase();
+  for (const label of $('fields').children) label.hidden = !label.textContent.toLowerCase().includes(query);
+};
+$('select-fields').onclick = () => $('fields').querySelectorAll('input').forEach(field => { field.checked = true; });
+$('clear-fields').onclick = () => $('fields').querySelectorAll('input').forEach(field => { field.checked = false; });
+$('apply-fields').onclick = applyFields;
 $('text-split').onclick = () => { textLayout = 'split'; paintText(); };
 $('text-unified').onclick = () => { textLayout = 'unified'; paintText(); };
 $('open-differences').onclick = () => {
@@ -490,8 +669,13 @@ $('apply-key').onclick = () => {
   else $('key-error').textContent = 'Select a column or choose Use row position.';
 };
 $('clear-key').onclick = () => selectKeys([]);
-$('previous').onclick = () => { page--; paintTable(); };
-$('next').onclick = () => { page++; paintTable(); };
+function changePage(offset) {
+  page += offset;
+  paintTable();
+  $('view-switch').scrollIntoView({ block: 'start' });
+}
+$('previous').onclick = () => changePage(-1);
+$('next').onclick = () => changePage(1);
 
 if (example) {
   sources[0] = demo('file-1-example.csv', [
