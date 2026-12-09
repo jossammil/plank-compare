@@ -4,6 +4,9 @@ import { openFile } from './import.js';
 import { createPlankPane, setupPlankPreview } from './plank-preview.js';
 import { asText, diffTable, issueTable, lineTable, previewValue, textDiffTable } from './preview-data.js';
 import { splitLines } from './text-diff.js';
+import { THEME_KEY, clearStoredData, storedItems } from './local-data.js';
+import { buildReport, toCsv, toDocx, toHtml, toMarkdown, toText } from './report.js';
+import { mountLocalBadge } from './local-badge.js';
 
 const $ = id => document.getElementById(id);
 const shell = document.documentElement.cloneNode(true);
@@ -11,6 +14,7 @@ const openPlank = setupPlankPreview();
 const sources = [null, null];
 const selected = ['', ''];
 const pending = [0, 0];
+const reading = [false, false];
 const errors = ['', ''];
 const modes = { changed: 'Changed', added: 'Added', removed: 'Removed', type: 'Type only' };
 const categories = { exact: 'All selected values match', partial: 'Partial match', none: 'No selected values match', unscored: 'No values to compare' };
@@ -54,11 +58,11 @@ function applyTheme(theme) {
   $('theme').setAttribute('aria-label', description);
   $('theme').title = description;
 }
-try { applyTheme(themeStorage?.getItem('plank-compare-theme')); } catch { applyTheme('light'); }
+try { applyTheme(themeStorage?.getItem(THEME_KEY)); } catch { applyTheme('light'); }
 $('theme').onclick = () => {
   const theme = darkTheme() ? 'light' : 'terminal';
   applyTheme(theme);
-  try { themeStorage?.setItem('plank-compare-theme', theme); } catch { /* optional preference */ }
+  try { themeStorage?.setItem(THEME_KEY, theme); } catch { /* optional preference */ }
   fileViewInput = undefined;
   if (view === 'files' && input && !$('comparison').hidden) paintFileView();
 };
@@ -81,7 +85,8 @@ function putSource(side, expandPreview = false) {
   const source = sources[side];
   const label = locked ? embedded.labels[side] : null;
   const select = $('sheet-' + side);
-  $('name-' + side).textContent = label?.name ?? source?.name ?? 'No file selected';
+  $('name-' + side).textContent = label?.name ?? source?.name ?? 'Drop a file here';
+  $('file-' + side).closest('.file').classList.toggle('has-file', Boolean(label ?? source));
   const extraction = label?.document ?? source?.document;
   const note = $('extracted-' + side);
   note.hidden = !extraction;
@@ -92,6 +97,8 @@ function putSource(side, expandPreview = false) {
   select.disabled = locked;
   $('sheet-label-' + side).hidden = !sheets.length || !/\.xls[mx]$/i.test(label?.name ?? source?.name ?? '');
   $('file-' + side).closest('label').hidden = locked;
+  $('swap').hidden = locked;
+  $('example-note').hidden = !example;
   paintPreview(side, expandPreview);
 }
 
@@ -172,7 +179,7 @@ function message(text, error = false) {
 function empty(text, error = false) {
   result = null;
   $('comparison').hidden = true;
-  $('save-review').disabled = $('save-full').disabled = true;
+  setExportable(false);
   message(text, error);
 }
 
@@ -251,9 +258,8 @@ function showMatching() {
 function paint() {
   $('diff-title').textContent = kind === 'table' ? 'Comparison' : 'Text comparison';
   $('comparison').hidden = false;
-  $('save-full').disabled = locked;
-  $('save-review').disabled = false;
-  const context = example ? 'Fictional example · ' : locked ? 'Saved review · ' : embedded ? 'Saved comparison · ' : '';
+  setExportable(true);
+  const context = locked ? 'Saved review · ' : embedded ? 'Saved comparison · ' : '';
   $('key-picker').hidden = $('field-picker').hidden = kind !== 'table' || locked;
   if (kind === 'table') {
     const [left, right] = result.rowCounts;
@@ -483,10 +489,12 @@ function paintSummary() {
       'differences', result.counts.type ? 'different' : 'all',
       { title: 'Changed values plus rows present on only one side. Type-only differences have their own count.' }),
     ...(result.counts.type ? [summaryButton('All differences', result.entries.length, 'differences', 'all')] : []),
-    ...Object.entries(modes).map(([id, label]) => summaryButton(label, result.counts[id], 'differences', id)),
+    // Empty categories are left out to keep the filters short.
+    ...Object.entries(modes).filter(([id]) => result.counts[id])
+      .map(([id, label]) => summaryButton(label, result.counts[id], 'differences', id)),
   ];
   $('filters').replaceChildren(...buttons);
-  const agreements = Object.entries(categories).map(([id, label]) =>
+  const agreements = Object.entries(categories).filter(([id]) => result.agreements?.[id]).map(([id, label]) =>
     summaryButton(label, result.agreements?.[id] ?? 0, locked ? 'differences' : 'all', 'agreement:' + id, {
       disabled: locked && (id === 'exact' || id === 'unscored'),
       title: locked && (id === 'exact' || id === 'unscored') ? 'Open a full comparison to see all paired rows.' : '',
@@ -590,7 +598,11 @@ async function load(side, file) {
   const loading = /\.rds$/i.test(file.name) ? 'Reading RDS. The browser R runtime may take a moment to start.' :
     /\.(pdf|docx)$/i.test(file.name) ? 'Extracting document text…' : 'Reading file…';
   empty(loading);
+  reading[side] = true;
   try {
+    if (badge.locked() && /\.rds$/i.test(file.name)) {
+      throw new Error('Network is blocked for this tab, so the browser R runtime can\'t load. Reload the page to read RDS files.');
+    }
     const source = await openFile(file);
     if (request !== pending[side]) return;
     sources[side] = source;
@@ -598,15 +610,30 @@ async function load(side, file) {
   } catch (error) {
     if (request !== pending[side]) return;
     errors[side] = file.name + ' · ' + error.message;
+  } finally {
+    if (request === pending[side]) reading[side] = false;
   }
   putSource(side, true);
   run({ auto: true, negotiate: true });
 }
 
+function currentLabels() {
+  return locked ? embedded.labels : sources.map((source, side) =>
+    ({ name: source.name, sheet: kind === 'table' ? selected[side] : '', ...(source.document ? { document: source.document } : {}) }));
+}
+
+function download(name, data, type) {
+  const url = URL.createObjectURL(new Blob(Array.isArray(data) ? data : [data], { type }));
+  const link = h('a', null, { href: url, download: name });
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 30000);
+}
+
 function save(scope) {
   if (!result || (locked && scope === 'full')) return;
-  const labels = locked ? embedded.labels : sources.map((source, side) =>
-    ({ name: source.name, sheet: kind === 'table' ? selected[side] : '', ...(source.document ? { document: source.document } : {}) }));
+  const labels = currentLabels();
   const { rows: allRows, ...review } = result;
   const payload = {
     version: 1, mode: kind, scope, labels, keys: kind === 'table' ? keys : [],
@@ -615,13 +642,61 @@ function save(scope) {
   };
   const copy = shell.cloneNode(true);
   copy.querySelector('#embedded').textContent = JSON.stringify(payload).replace(/</g, '\\u003c');
-  const blob = new Blob(['<!doctype html>\n', copy.outerHTML], { type: 'text/html;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const link = h('a', null, { href: url, download: 'plank-' + (scope === 'review' ? 'review' : 'comparison') + '.html' });
-  document.body.append(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 30000);
+  download('plank-' + (scope === 'review' ? 'review' : 'comparison') + '.html',
+    ['<!doctype html>\n', copy.outerHTML], 'text/html;charset=utf-8');
+}
+
+function saveApp() {
+  const copy = shell.cloneNode(true);
+  copy.querySelector('#embedded').textContent = 'null';
+  const parts = ['<!doctype html>\n', copy.outerHTML];
+  download('plank-compare.html', parts, 'text/html;charset=utf-8');
+  return new Blob(parts).size;
+}
+
+const badge = mountLocalBadge(document.querySelector('.app-tools'), {
+  sourceUrl: 'https://github.com/jossammil/plank-compare',
+  uses: { 'webr.r-wasm.org': 'used only when you open an .rds file' },
+  offlineNote: 'Reading .rds files still needs an internet connection.',
+  storedItems,
+  clearData: () => $('reset').click(),
+  saveApp,
+});
+
+function setExportable(ready) {
+  for (const button of document.querySelectorAll('.export')) button.disabled = !ready;
+  $('save-full').hidden = locked;
+  $('export-hint').hidden = ready;
+}
+
+function timestamp(date = new Date()) {
+  const pad = number => String(number).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+function printReport(report) {
+  $('print-report').innerHTML = toHtml(report);
+  const done = () => {
+    document.documentElement.classList.remove('printing-report');
+    $('print-report').replaceChildren();
+  };
+  document.documentElement.classList.add('printing-report');
+  addEventListener('afterprint', done, { once: true });
+  print();
+}
+
+function exportAs(format) {
+  if (!result) return;
+  if (format === 'review' || format === 'full') return save(format);
+  const created = timestamp();
+  const report = buildReport({ kind, labels: currentLabels(), keys: kind === 'table' ? keys : [], result, created });
+  const name = 'plank-report-' + created.slice(0, 10);
+  if (format === 'print') printReport(report);
+  else if (format === 'docx') {
+    download(name + '.docx', toDocx(report), 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+  } else if (format === 'md') download(name + '.md', toMarkdown(report), 'text/markdown;charset=utf-8');
+  else if (format === 'txt') download(name + '.txt', toText(report), 'text/plain;charset=utf-8');
+  else if (format === 'csv') download('plank-differences-' + created.slice(0, 10) + '.csv', toCsv({ kind, result }), 'text/csv;charset=utf-8');
 }
 
 for (const side of [0, 1]) {
@@ -631,17 +706,94 @@ for (const side of [0, 1]) {
     load(side, file);
   };
   const card = $('file-' + side).closest('.file');
-  card.ondragover = event => event.preventDefault();
-  card.ondrop = event => { event.preventDefault(); load(side, event.dataTransfer.files[0]); };
+  card.ondragover = event => {
+    event.preventDefault();
+    if (!locked) card.classList.add('dragging');
+  };
+  card.ondragleave = event => {
+    if (!card.contains(event.relatedTarget)) card.classList.remove('dragging');
+  };
+  card.ondrop = event => {
+    event.preventDefault();
+    card.classList.remove('dragging');
+    load(side, event.dataTransfer.files[0]);
+  };
   $('sheet-' + side).onchange = event => {
     selected[side] = event.currentTarget.value;
     paintPreview(side, true);
     run({ auto: true });
   };
 }
+$('swap').onclick = () => {
+  if (locked || reading.some(Boolean)) return;
+  for (const list of [sources, selected, errors]) list.reverse();
+  filePanes.forEach(pane => pane.reset());
+  fileViewInput = undefined;
+  putSource(0);
+  putSource(1);
+  run();
+};
+
+function resetApp() {
+  clearStoredData();
+  // Ignore files that are still being read.
+  pending[0]++;
+  pending[1]++;
+  reading.fill(false);
+  sources.fill(null);
+  selected.fill('');
+  errors.fill('');
+  embedded = null;
+  example = locked = false;
+  keys = [];
+  selectedFields = null;
+  textSimilarity = false;
+  view = 'differences';
+  kind = 'table';
+  textLayout = 'split';
+  fileSide = 0;
+  result = input = undefined;
+  if ($('viewer-dialog').open) $('viewer-dialog').close();
+  filePanes.forEach(pane => pane.reset());
+  fileViewInput = undefined;
+  applyTheme('light');
+  putSource(0);
+  putSource(1);
+  run();
+  message('Reset. Choose File 1 and File 2.');
+  $('file-0').focus();
+}
+
+$('reset').onclick = () => {
+  const stored = storedItems();
+  const items = [
+    'The files open in this tab and their comparison',
+    'Match keys, compared fields, filters, and views',
+    stored.length ? 'Data this app stored in your browser: ' + stored.join(', ') : 'Data this app stored in your browser (none right now)',
+  ];
+  if (embedded) items.push('This saved file closes in this tab. The file itself isn\'t changed.');
+  $('reset-list').replaceChildren(...items.map(text => h('li', text)));
+  $('reset-dialog').returnValue = '';
+  $('reset-dialog').showModal();
+};
+$('reset-dialog').addEventListener('close', () => {
+  if ($('reset-dialog').returnValue === 'reset') resetApp();
+});
 $('mode').onchange = event => { kind = event.currentTarget.value; run(); };
-$('save-review').onclick = () => save('review');
-$('save-full').onclick = () => save('full');
+for (const button of document.querySelectorAll('.export')) {
+  button.onclick = () => {
+    $('export-menu').open = false;
+    exportAs(button.dataset.export);
+  };
+}
+document.addEventListener('click', event => {
+  if (!$('export-menu').contains(event.target)) $('export-menu').open = false;
+});
+$('export-menu').addEventListener('keydown', event => {
+  if (event.key !== 'Escape' || !$('export-menu').open) return;
+  $('export-menu').open = false;
+  $('export-menu').querySelector('summary').focus();
+});
 $('view-differences').onclick = () => setView('differences');
 $('view-all').onclick = () => setView('all');
 $('view-files').onclick = () => setView('files');

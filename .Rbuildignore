@@ -5,3 +5,4 @@
 ^dist$
 ^package(-lock)?\.json$
 ^LICENSE\.md$
+^docs$
