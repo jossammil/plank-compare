@@ -1,6 +1,20 @@
 # Plank Compare
 
-Compare an original file against a revised file. Open [Plank Compare](https://jossammil.github.io/plank-compare/) to try a fictional example, then choose or drop a file in **File 1** and **File 2**. Each file opens a small preview so you can check the column names and values before choosing keys. **Open in Plank** shows the selected worksheet, complete table, or full text in Plank’s viewer. You can also open the differences or key issues there.
+Compare an original file against a revised file, in your browser, with nothing uploaded.
+
+![Plank Compare showing the differences between two example tables](docs/screenshot.png)
+
+## Privacy
+
+Plank Compare is one HTML page that reads your files inside the browser tab. It has no server and no upload feature. The page's security policy allows one outside connection: the [webR](https://docs.r-wasm.org/webr/latest/) runtime, which is downloaded only when you open an `.rds` file.
+
+The **Local only** badge in the header shows what the page has contacted and stored since it loaded. It can also save the app as one HTML file for offline use, or block every connection until the page reloads. The badge is experimental: it's offered in good faith but may not catch everything, so your browser's developer tools (the Network tab) remain the full record. A standalone copy of the app is also on the [Releases page](https://github.com/jossammil/plank-compare/releases).
+
+**Reset** clears the open files, comparison settings, and everything the app stored in your browser (today, only your theme choice), then shows a blank page. Files you exported aren't affected.
+
+## Using it
+
+Open [Plank Compare](https://jossammil.github.io/plank-compare/) to try a fictional example, then choose or drop a file in **File 1** and **File 2**. Each file opens a small preview so you can check the column names and values before choosing keys. **Open in Plank** shows the selected worksheet, complete table, or full text in Plank’s viewer. You can also open the differences or key issues there.
 
 For tables, choose a shared key or combination of key columns when row order differs. Use **Compared fields** to select the fields that matter for this comparison. All non-key fields start selected, including fields present in only one file. The schema summary shows column changes independently of that selection.
 
@@ -19,13 +33,17 @@ Excel and delimited files use the first row for headers. Delimited fields stay t
 
 Word and PDF comparison uses extracted text. PDF reading order can affect the displayed lines. Pages without extractable text are flagged, and an image-only PDF needs a searchable or OCR copy.
 
-The site processes files in your browser. Browser RDS import downloads the pinned webR runtime on first use. All saved reviews open offline. Word and PDF text readers are bundled and load only when needed.
+Word and PDF text readers are bundled and load only when needed.
 
-- **Save review** includes keys, selected fields, counts, and changed values or lines with context.
-- **Save full comparison** includes both selected worksheets, tables, or extracted texts so the recipient can inspect the complete inputs and change comparison settings.
-- The sun and moon button switches between Daylight and the amber-on-black Field Terminal theme.
+**Export** in the header saves a report of the comparison:
 
-A saved HTML file includes the data shown in the review or the full comparison. Open it by double-clicking the file. A standalone copy of the app is available on the [Releases page](https://github.com/jossammil/plank-compare/releases).
+- **Print or save as PDF** opens your browser's print dialog with a printable report.
+- **Word document (.docx)**, **Markdown (.md)**, and **Plain text (.txt)** contain the files, settings, summary counts, every difference, and key issues.
+- **Differences as CSV** has one row per changed field or text line.
+- **Interactive review (.html)** includes keys, selected fields, counts, and changed values or lines with context.
+- **Full comparison with both files (.html)** includes both selected worksheets, tables, or extracted texts so the recipient can inspect the complete inputs and change comparison settings.
+
+A saved HTML file includes the data shown in the review or the full comparison, and opens offline by double-clicking. The sun and moon button switches between Daylight and the amber-on-black Field Terminal theme.
 
 ## From R
 

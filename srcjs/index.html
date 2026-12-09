@@ -111,7 +111,6 @@ footer p{max-width:76ch;margin-top:5px}
 #viewer-status{padding:8px 12px}
 #viewer-mount{flex:1;min-height:0;overflow:hidden}
 .file-tools{align-items:center}
-.save-actions{display:flex;gap:8px;flex-wrap:wrap}
 #issues{margin-bottom:14px;border:1px solid var(--line);border-radius:7px;background:var(--panel);padding:8px 12px}
 #issues summary{font-weight:600}
 #issue-rows{max-height:45vh;overflow:auto}
@@ -145,26 +144,103 @@ footer p{max-width:76ch;margin-top:5px}
 .pane-mount{min-height:0;flex:1;overflow:hidden}
 .pane-status{font-size:13px;padding:6px 10px}
 @media(max-width:840px){.file-tabs{display:flex}.file-panes{grid-template-columns:minmax(0,1fr)}}
+.app-tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.app-tools>button{height:38px}
+.file{border-style:dashed;border-color:var(--border)}
+.file.has-file{border-style:solid;border-color:var(--line)}
+.file.dragging{border:1px dashed var(--accent);background:var(--soft)}
+.role{font-weight:400;font-size:13px;color:var(--muted)}
+.files{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}
+.files>.file:last-child{grid-column:3}
+.swap{align-self:center;width:34px;height:34px;padding:0;font-size:18px;line-height:1}
+@media(max-width:700px){.files{grid-template-columns:minmax(0,1fr)}.files>.file:last-child{grid-column:auto}.swap{justify-self:center;transform:rotate(90deg)}}
+.banner{margin:0 0 14px;padding:8px 12px;border:1px solid var(--accent);background:var(--soft);border-radius:7px;font-size:14px}
+dialog form h2{margin-bottom:8px}
+#reset-dialog{width:min(440px,calc(100% - 22px));border:1px solid var(--border);border-radius:9px;background:var(--panel);color:var(--ink);padding:18px 20px}
+#reset-dialog::backdrop{background:#111a29a0}
+#reset-dialog ul{margin:6px 0 12px;padding-inline-start:20px}
+.dialog-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
+button.danger{background:#a32d2d;border-color:#a32d2d;color:white;font-weight:650}
+[data-theme="terminal"] button.danger{background:#ff8a7a;border-color:#ff8a7a;color:#17130a}
+.menu{position:relative}
+.menu>summary{list-style:none;height:38px;display:flex;align-items:center;gap:6px;border:1px solid var(--border);border-radius:7px;background:var(--panel);padding:0 12px}
+.menu>summary::-webkit-details-marker{display:none}
+.menu>summary::after{content:"▾";font-size:12px;color:var(--muted)}
+.menu-panel{position:absolute;right:0;top:calc(100% + 6px);z-index:5;width:max-content;min-width:250px;max-width:calc(100vw - 32px);display:grid;gap:2px;padding:6px;background:var(--panel);border:1px solid var(--border);border-radius:9px;box-shadow:0 8px 24px #0000001f}
+.menu-panel button{display:flex;justify-content:space-between;align-items:baseline;gap:16px;border:0;background:transparent;text-align:left;padding:7px 9px}
+.menu-panel button:hover:not(:disabled){background:var(--soft)}
+.menu-panel button span{color:var(--muted);font:12px var(--mono)}
+.menu-panel hr{border:0;border-top:1px solid var(--line);margin:4px 0;width:100%}
+.menu-panel .note{padding:4px 9px}
+#print-report{display:none}
+@media print{
+  :root,[data-theme]{color-scheme:light;--paper:#fff;--ink:#111;--muted:#444;--line:#bbb;--panel:#fff;--border:#999;--thead:#e6ebf0;--reverse:#111;--group:#f0f3f6;--field:#222;--green:#e6f4e8;--red:#fbe9e9}
+  body{font-family:system-ui,sans-serif;background:#fff}
+  .app-tools,.choose,.swap,.banner,.file-preview,.view-switch,.result-tools,.pager,.settings,.file-tabs,footer,#issues .preview-actions{display:none!important}
+  .file{border-style:solid}
+  .table-frame,.text-result{overflow:visible;border-color:#bbb}
+  tr,.text-line{break-inside:avoid}
+  td.before,td.after,.text-line.add,.text-line.del,thead th{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  html.printing-report main,html.printing-report dialog{display:none!important}
+  html.printing-report #print-report{display:block}
+}
+#print-report{font-size:12px;line-height:1.45;color:#111}
+#print-report h1{font-size:20px;margin:0 0 2px}
+#print-report h1::before{display:none}
+#print-report h2{font-size:15px;margin:16px 0 6px;break-after:avoid}
+#print-report h3{font-size:13px;margin:12px 0 2px;break-after:avoid}
+#print-report ul{margin:0;padding-inline-start:18px}
+#print-report table{width:100%;table-layout:fixed;border-collapse:collapse;margin-top:4px}
+#print-report th,#print-report td{border:1px solid #bbb;padding:4px 6px;font-size:12px;white-space:pre-wrap;overflow-wrap:anywhere;vertical-align:top}
+#print-report thead th{background:#e6ebf0;color:#111}
+#print-report .report-summary{width:auto;min-width:280px}
+#print-report .report-meta{color:#555;font-size:11px;margin:0}
+#print-report .report-change{break-inside:avoid}
+#print-report pre{white-space:pre-wrap;overflow-wrap:anywhere;font:11px/1.5 var(--mono);margin:0}
+#print-report pre span{display:block}
+#print-report .report-add{background:#e6f4e8}
+#print-report .report-del{background:#fbe9e9}
+#print-report .report-skip{color:#555;font-style:italic}
+#print-report .report-add,#print-report .report-del,#print-report thead th{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 </style>
 </head>
 <body>
 <main>
   <header>
     <h1>plank compare</h1>
-    <button class="theme-toggle" id="theme" type="button" aria-label="Switch to dark theme" title="Switch to dark theme">☾</button>
+    <div class="app-tools" role="toolbar" aria-label="App">
+      <details class="menu" id="export-menu">
+        <summary>Export</summary>
+        <div class="menu-panel" role="group" aria-label="Export">
+          <p class="note" id="export-hint">Compare two files to export a report.</p>
+          <button class="export" type="button" data-export="print">Print or save as PDF</button>
+          <button class="export" type="button" data-export="docx">Word document <span>.docx</span></button>
+          <button class="export" type="button" data-export="md">Markdown <span>.md</span></button>
+          <button class="export" type="button" data-export="txt">Plain text <span>.txt</span></button>
+          <button class="export" type="button" data-export="csv">Differences as CSV <span>.csv</span></button>
+          <hr>
+          <button class="export" id="save-review" type="button" data-export="review">Interactive review <span>.html</span></button>
+          <button class="export" id="save-full" type="button" data-export="full">Full comparison with both files <span>.html</span></button>
+        </div>
+      </details>
+      <button id="reset" type="button" title="Clear files, settings, and data stored by this app">Reset</button>
+      <button class="theme-toggle" id="theme" type="button" aria-label="Switch to dark theme" title="Switch to dark theme">☾</button>
+    </div>
   </header>
+  <p id="example-note" class="banner" hidden>This is a fictional example. Drop your own files on File 1 and File 2, or use Choose file.</p>
   <div class="files">
     <section class="file" aria-labelledby="title-0">
       <div class="source-line">
-        <div><h2 id="title-0">File 1</h2><p class="filename" id="name-0">No file selected</p><p id="extracted-0" class="note" hidden></p></div>
+        <div><h2 id="title-0">File 1 <span class="role">original</span></h2><p class="filename" id="name-0">Drop a file here</p><p id="extracted-0" class="note" hidden></p></div>
         <label class="choose">Choose file<input type="file" id="file-0" aria-label="Choose File 1"></label>
       </div>
       <label class="worksheet" id="sheet-label-0" hidden>Worksheet <select id="sheet-0" aria-label="File 1 worksheet"></select></label>
       <details class="file-preview" id="preview-0" hidden></details>
     </section>
+    <button class="swap" id="swap" type="button" aria-label="Swap File 1 and File 2" title="Swap File 1 and File 2">⇄</button>
     <section class="file" aria-labelledby="title-1">
       <div class="source-line">
-        <div><h2 id="title-1">File 2</h2><p class="filename" id="name-1">No file selected</p><p id="extracted-1" class="note" hidden></p></div>
+        <div><h2 id="title-1">File 2 <span class="role">revised</span></h2><p class="filename" id="name-1">Drop a file here</p><p id="extracted-1" class="note" hidden></p></div>
         <label class="choose">Choose file<input type="file" id="file-1" aria-label="Choose File 2"></label>
       </div>
       <label class="worksheet" id="sheet-label-1" hidden>Worksheet <select id="sheet-1" aria-label="File 2 worksheet"></select></label>
@@ -175,10 +251,6 @@ footer p{max-width:76ch;margin-top:5px}
     <div>
       <p id="status" class="status" role="status"></p>
       <label class="note" id="mode-label" hidden>Compare as <select id="mode"><option value="table">Table</option><option value="text">Text</option></select></label>
-    </div>
-    <div class="save-actions" id="save-actions">
-      <button class="primary" id="save-review" type="button" disabled>Save review</button>
-      <button id="save-full" type="button" disabled>Save full comparison</button>
     </div>
   </div>
 
@@ -271,6 +343,16 @@ footer p{max-width:76ch;margin-top:5px}
   <p id="viewer-status" role="status" hidden></p>
   <div id="viewer-mount"></div>
 </dialog>
+<dialog id="reset-dialog" aria-labelledby="reset-title">
+  <form method="dialog">
+    <h2 id="reset-title">Reset Plank Compare?</h2>
+    <p>This clears:</p>
+    <ul id="reset-list"></ul>
+    <p class="note">Files you exported are in your Downloads folder and aren't affected. A reset can't be undone.</p>
+    <div class="dialog-actions"><button value="cancel" autofocus>Cancel</button><button value="reset" class="danger">Reset</button></div>
+  </form>
+</dialog>
+<div id="print-report" aria-hidden="true"></div>
 <script type="text/plain" id="plank-assets">/* PLANK ASSETS */</script>
 <script type="text/plain" id="word-reader">/* WORD READER */</script>
 <script type="text/plain" id="pdf-reader">/* PDF READER */</script>
