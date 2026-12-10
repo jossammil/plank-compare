@@ -1,0 +1,23 @@
+id,title,year,director,studio,country,runtime_min,format,condition,copies
+1,Nosferatu,1922,F. W. Murnau,Prana Film,Germany,94,35mm,Restored,1
+2,The Cabinet of Dr. Caligari,1920,Robert Wiene,Decla-Bioscop,Germany,76,35mm,Good,1
+3,The Phantom of the Opera,1925,Rupert Julian,Universal,USA,93,16mm,Fair,1
+4,Dracula,1931,Tod Browning,Universal,USA,75,35mm,Good,2
+5,Frankenstein,1931,James Whale,Universal,USA,70,35mm,Good,2
+6,The Mummy,1932,Karl Freund,Universal,USA,73,35mm,Good,1
+8,The Black Cat,1934,Edgar G. Ulmer,Universal,USA,65,35mm,Good,1
+9,King Kong,1933,Merian C. Cooper and Ernest B. Schoedsack,RKO,USA,100,35mm,Good,2
+10,The Invisible Man,1933,James Whale,Universal,USA,71,35mm,Good,1
+11,Bride of Frankenstein,1935,James Whale,Universal,USA,75,35mm,Excellent,1
+12,The Wolf Man,1941,George Waggner,Universal,USA,70,35mm,Good,3
+13,Cat People,1942,Jacques Tourneur,RKO,USA,73,16mm,Good,1
+14,I Walked with a Zombie,1943,Jacques Tourneur,RKO,USA,69,16mm,Fair,1
+15,Creature from the Black Lagoon,1954,Jack Arnold,Universal,USA,79,35mm 3D,Good,1
+16,Godzilla,1954,Ishirō Honda,Toho,Japan,96,35mm,Good,1
+17,Les Diaboliques,1955,Henri-Georges Clouzot,Filmsonor,France,117,35mm,Good,1
+18,Horror of Dracula,1958,Terence Fisher,Hammer,UK,82,35mm,Good,1
+19,Psycho,1960,Alfred Hitchcock,Paramount,USA,109,35mm,Good,1
+20,Carnival of Souls,1962,Herk Harvey,Harcourt Productions,USA,78,16mm,Fair,2
+21,Night of the Living Dead,1968,George A. Romero,Image Ten,USA,96,16mm,Fair,3
+22,Eyes Without a Face,1960,Georges Franju,Champs-Élysées Productions,France,90,35mm,Good,1
+23,The Haunting,1963,Robert Wise,MGM,UK,112,35mm,Good,1

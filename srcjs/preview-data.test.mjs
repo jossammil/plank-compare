@@ -1,18 +1,30 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { parquetReadObjects } from 'hyparquet';
-import { parseDelimited, decode } from './engine.js';
-import { lineTable, previewParquet } from './preview-data.js';
+import { parseDelimited, decode, encode } from './engine.js';
+import { lineTable, previewTable } from './preview-data.js';
 import { diffText, splitLines } from './text-diff.js';
 
-test('Plank handoff keeps IDs, literal NA, and multiline values', async () => {
+test('Plank handoff keeps IDs, literal NA, and multiline values', () => {
   const input = parseDelimited('id,value\n00001,NA\n9007199254740993,"First\nsecond"', ',');
-  const rows = await parquetReadObjects({ file: previewParquet(input) });
-  assert.deepEqual(rows, [
-    { id: '00001', value: 'NA' },
-    { id: '9007199254740993', value: 'First\nsecond' },
-  ]);
-  assert.deepEqual(await parquetReadObjects({ file: previewParquet({ columns: ['id'], rows: [] }) }), []);
+  assert.deepEqual(previewTable(input), {
+    columns: ['id', 'value'],
+    rows: [['00001', 'NA'], ['9007199254740993', 'First\nsecond']],
+    types: { id: 'text', value: 'text' },
+  });
+  assert.deepEqual(previewTable({ columns: ['id'], rows: [] }), { columns: ['id'], rows: [], types: { id: 'text' } });
+});
+
+test('Plank handoff keeps numbers and true/false typed', () => {
+  const input = {
+    columns: ['n', 'x', 'ok'],
+    rows: [
+      [encode('Integer', 1), encode('Number', 1.5), encode('Boolean', true)],
+      [encode('Integer', 2), '', encode('Boolean', false)],
+    ],
+  };
+  const table = previewTable(input);
+  assert.deepEqual(table.types, { n: 'integer', x: 'number', ok: 'boolean' });
+  assert.deepEqual(table.rows, [[1, 1.5, true], [2, null, false]]);
 });
 
 test('text preview can stop after five lines and keeps blank lines in place', () => {

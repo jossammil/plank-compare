@@ -21,7 +21,7 @@ const [app, engine, html, license, css, js] = await Promise.all([
     format: 'iife', globalName: 'PlankCompare', minify: true, platform: 'neutral' }),
   read('srcjs/index.html'),
   Promise.all(['LICENSE.md', 'node_modules/fflate/LICENSE', 'node_modules/hyparquet/LICENSE', 'node_modules/fzstd/LICENSE',
-    'node_modules/hyparquet-writer/LICENSE', 'srcjs/vendor/plank/COPYRIGHTS',
+    'srcjs/vendor/plank/COPYRIGHTS',
     'node_modules/mammoth/LICENSE', 'node_modules/pdfjs-dist/LICENSE',
     ...wordNotices.map(notice => 'node_modules/' + notice)]
     .map(async path => {
@@ -43,12 +43,17 @@ const page = html.replace('/* PLANK ASSETS */', () => compress(JSON.stringify({ 
   .replace('/* PDF WORKER */', () => compress(documentReaders[2]))
   .replace('<!-- LICENSE -->', () => '<!--\n' + license + '\n-->')
   .replace('/* APPLICATION */', () => app.outputFiles[0].text);
+// The GitHub Pages demo offers two example files; the R package's copy does not.
+const demoNames = ['classic_horror_catalog_v1.csv', 'classic_horror_catalog_v2.csv'];
+const demoFiles = await Promise.all(demoNames.map(async name => ({ name, text: await read('docs/examples/' + name) })));
+const demoPage = page.replace('/* DEMO FILES */', () => JSON.stringify(demoFiles).replaceAll('<', '\\u003c'));
+const packagePage = page.replace('/* DEMO FILES */', '');
 await mkdir(new URL('dist/', root), { recursive: true });
 await Promise.all([
-  write('dist/index.html', page),
-  write('dist/plank-compare.plank.html', page),
+  write('dist/index.html', demoPage),
+  write('dist/plank-compare.plank.html', demoPage),
   write('dist/.nojekyll', ''),
-  write('inst/app/index.html', page),
+  write('inst/app/index.html', packagePage),
   write('inst/app/engine.js', engine.outputFiles[0].text),
   write('inst/app/THIRD-PARTY.txt', license),
 ]);

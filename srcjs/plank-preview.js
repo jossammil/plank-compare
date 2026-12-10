@@ -1,5 +1,6 @@
 import { gunzipSync, strFromU8 } from 'fflate';
-import { previewParquet } from './preview-data.js';
+import { previewTable } from './preview-data.js';
+import { STORAGE_PREFIX } from './local-data.js';
 
 function loadViewer() {
   if (window.Plank?.mount) return;
@@ -14,11 +15,22 @@ function loadViewer() {
   script.remove();
 }
 
+const plankTheme = dark => dark ? 'dark' : 'classic';
+
+// Plank's embedding API (apiVersion 1). The viewer always opens in the plain
+// light or dark theme that matches this page, showing just the table.
+// remember: false keeps Plank's choices in memory, so nothing it does is saved
+// in the browser; the prefix keeps any key under this app's own name.
+const EMBED = { storagePrefix: STORAGE_PREFIX + 'viewer.', remember: false, allowOpen: false };
+
 export function createPlankPane(mount, status) {
   let request = 0;
+  let viewer = null;
+  let theme = 'classic';
   function reset() {
     request++;
-    mount.pqshell?.destroy();
+    viewer?.destroy();
+    viewer = null;
     mount.replaceChildren();
     status.hidden = true;
   }
@@ -37,21 +49,24 @@ export function createPlankPane(mount, status) {
     if (request !== current) return;
     try {
       loadViewer();
-      const file = new File([previewParquet(table)], name, { type: 'application/vnd.apache.parquet' });
-      window.Plank.mount(mount, { title: name, theme: dark ? 'dark' : 'light' });
-      const viewer = mount.pqshell;
-      await viewer.openFiles([file]);
-      if (request !== current) {
-        viewer.destroy();
-        return;
-      }
-      if (viewer.active < 0) throw new Error('The selected preview could not be opened.');
+      theme = plankTheme(dark);
+      const opened = window.Plank.mount(mount, { title: name, theme, minimal: true }, EMBED);
+      viewer = opened;
+      const { columns, rows, types } = previewTable(table);
+      await opened.openTable({ columns, rows, types }, { name, closable: false });
+      if (request !== current) return;
+      if (opened.active < 0) throw new Error('The selected preview could not be opened.');
       status.hidden = true;
     } catch (error) {
       if (request === current) status.textContent = error.message;
     }
   }
-  return { open, reset, refresh: () => mount.plank?.refreshLook?.() };
+  // Match the page theme, and redraw a pane that was hidden while it opened.
+  function setTheme(dark) {
+    theme = plankTheme(dark);
+    viewer?.setTheme(theme);
+  }
+  return { open, reset, setTheme, refresh: () => viewer?.setTheme(theme) };
 }
 
 export function setupPlankPreview() {
