@@ -160,9 +160,17 @@ footer p{max-width:76ch;margin-top:5px}
 .tool-pair{display:flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
 .tool-pair .tool{border:0;border-radius:0}
 .tool-pair .tool+.tool{border-left:1px solid var(--line)}
-.tool-pair [aria-pressed="true"]{background:var(--soft);color:var(--accent)}
+.tool-pair [aria-pressed="true"],#show-similarity[aria-pressed="true"]{background:var(--soft);color:var(--accent)}
+col.row-col{width:150px}
+table tbody tr th.row-cell{background:var(--group);color:var(--ink);font-size:13px;font-weight:400}
+.row-cell>span{display:block}
+.row-cell .row-key{font-weight:650}
+.row-cell .row-status{display:flex;align-items:center;gap:6px;margin-top:3px;font-size:12px}
+.row-cell .row-meta{margin-top:2px;font:12px var(--mono);color:var(--muted)}
+tbody tr.record-start>*{border-top:2px solid var(--border)}
+td.no-fields{color:var(--muted);font-size:13px}
 .subbar{display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap;margin:10px 0}
-.score{font-size:15px;font-weight:650;white-space:nowrap}
+#score{font-size:15px;font-weight:650;white-space:nowrap}
 .sim-bar{display:flex;width:130px;height:8px;border-radius:4px;overflow:hidden;background:var(--line);flex:none}
 .sim-bar>span{flex:1 1 0;min-width:2px}
 .subbar .stats{margin:0;gap:4px}
@@ -334,6 +342,11 @@ button.danger{background:#a32d2d;border-color:#a32d2d;color:white;font-weight:65
             <button class="tool" id="text-split" type="button" aria-pressed="true" aria-label="Split: File 1 and File 2 in two columns" title="Split: File 1 and File 2 in two columns"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/><path d="M12 4v16"/></svg></button>
             <button class="tool" id="text-unified" type="button" aria-pressed="false" aria-label="Unified: changes in one column" title="Unified: changes in one column"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/><path d="M3 12h18"/></svg></button>
           </div>
+          <div class="tool-pair" id="row-layout" role="group" aria-label="Row details" hidden>
+            <button class="tool" id="rows-column" type="button" aria-pressed="true" aria-label="Row details in a column" title="Row details in a column"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/><path d="M9 5v14"/><path d="M9 12h12"/></svg></button>
+            <button class="tool" id="rows-headers" type="button" aria-pressed="false" aria-label="Row details as subheaders" title="Row details as subheaders"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/><path d="M3 9h18"/><path d="M3 14h18"/></svg></button>
+          </div>
+          <button class="tool" id="show-similarity" type="button" aria-pressed="true" aria-label="Show similarity scores" title="Show similarity scores"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 5L5 19"/><path d="M9.5 7a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z"/><path d="M19.5 17a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z"/></svg></button>
           <button class="tool" id="open-differences" type="button" aria-label="Open these differences in Plank" title="Open these differences in Plank"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><path d="M15 3h6v6"/><path d="M10 14L21 3"/></svg></button>
         </div>
       </div>
@@ -368,8 +381,8 @@ button.danger{background:#a32d2d;border-color:#a32d2d;color:white;font-weight:65
     <p id="empty-result" class="empty-result" hidden></p>
     <div id="table-frame" class="table-frame" role="region" aria-label="Workbook differences" tabindex="0" hidden>
       <table>
-        <colgroup><col class="field-col"><col><col></colgroup>
-        <thead><tr><th scope="col">Field</th><th scope="col">File 1</th><th scope="col">File 2</th></tr></thead>
+        <colgroup id="diff-cols"><col class="field-col"><col><col></colgroup>
+        <thead><tr id="diff-head"><th scope="col">Field</th><th scope="col">File 1</th><th scope="col">File 2</th></tr></thead>
         <tbody id="diff-rows"></tbody>
       </table>
     </div>

@@ -4,7 +4,7 @@ import { openFile } from './import.js';
 import { createPlankPane, setupPlankPreview } from './plank-preview.js';
 import { asText, diffTable, issueTable, lineTable, previewValue, textDiffTable } from './preview-data.js';
 import { splitLines } from './text-diff.js';
-import { THEME_KEY, clearStoredData, storedItems } from './local-data.js';
+import { ROW_LAYOUT_KEY, SIMILARITY_KEY, THEME_KEY, clearStoredData, storedItems } from './local-data.js';
 import { buildReport, toCsv, toDocx, toHtml, toMarkdown, toText } from './report.js';
 import { mountLocalBadge } from './local-badge.js';
 
@@ -18,6 +18,7 @@ const reading = [false, false];
 const errors = ['', ''];
 const modes = { changed: 'Changed', added: 'Added', removed: 'Removed', type: 'Type only' };
 const narrow = matchMedia('(max-width: 840px)');
+const phone = matchMedia('(max-width: 640px)');
 const filePanes = [0, 1].map(side => createPlankPane($('pane-mount-' + side), $('pane-status-' + side)));
 let fileViewInput;
 let filePaneLoaded = [false, false];
@@ -34,8 +35,20 @@ let filter = 'all';
 let page = 0;
 let kind = embedded?.mode ?? 'table';
 let textLayout = embedded?.layout === 'unified' ? 'unified' : 'split';
+// Display preferences belong to the viewer, so they are remembered in this browser, not saved in reviews.
+let rowLayout = readPreference(ROW_LAYOUT_KEY) === 'headers' ? 'headers' : 'column';
+let showSimilarity = readPreference(SIMILARITY_KEY) !== 'off';
+let rowColumn = false;
 let result;
 let input;
+
+function readPreference(key) {
+  try { return themeStorage?.getItem(key) ?? null; } catch { return null; }
+}
+
+function savePreference(key, value) {
+  try { themeStorage?.setItem(key, value); } catch { /* optional preference */ }
+}
 
 function h(tag, text, attrs = {}) {
   const element = document.createElement(tag);
@@ -259,7 +272,7 @@ function paint() {
     message(context.replace(/ · $/, ''));
     const near = result.similarity?.near;
     $('row-summary').textContent = [
-      near != null && near !== result.similarity.score ? `${near}% counting close text matches` : '',
+      showSimilarity && near != null && near !== result.similarity.score ? `${near}% counting close text matches` : '',
       result.paired == null ? '' : `${result.paired.toLocaleString()} paired rows · ${result.fields.length.toLocaleString()} compared fields`,
     ].filter(Boolean).join(' · ');
     setKeys();
@@ -453,29 +466,55 @@ function valueCell(raw, style) {
   return td;
 }
 
+const rowStatus = {
+  added: ['added', 'Only in File 2'], removed: ['removed', 'Only in File 1'], type: ['type', 'Type only'], same: ['same', 'Matching'],
+};
+
 function group(entry, target) {
-  const header = h('tr', null, { class: 'group' });
-  const name = modes[entry.status] ?? (entry.status === 'same' ? 'Unchanged' : 'Key issue');
-  const title = h('th', name + ' · ' + entry.key, { colspan: '3' });
   const positions = [entry.original != null && 'File 1 row ' + entry.original,
     entry.output != null && 'File 2 row ' + entry.output].filter(Boolean);
-  title.append(h('span', positions.join(' · '), { class: 'loc' }));
-  if (entry.agreement) {
-    const { matches, compared } = entry.agreement;
-    const score = compared ? `${matches} of ${compared} fields · ${Math.round(100 * matches / compared)}%` : 'No values to compare';
-    title.append(h('span', score, { class: 'score' }));
-  }
-  if (entry.issue) title.append(h('span', entry.issue, { class: 'score' }));
-  header.append(title);
-  target.append(header);
-  for (const [name, before, after, reason, score] of entry.fields) {
+  const agreement = entry.agreement && showSimilarity ? entry.agreement : null;
+  const fieldRows = entry.fields.map(([name, before, after, reason, score]) => {
     const row = h('tr', null, { class: entry.status });
     const title = h('th', name, { scope: 'row' });
     if (reason === 'type') title.append(h('span', 'Type differs', { class: 'kind' }));
     if (score != null) title.append(h('span', score + '% text similarity', { class: 'kind', title: 'Jaro–Winkler similarity' }));
     row.append(title, valueCell(before, reason === 'value' ? 'before' : ''), valueCell(after, reason === 'value' ? 'after' : ''));
-    target.append(row);
+    return row;
+  });
+  if (rowColumn) {
+    // One cell beside the record's fields: key, status, position, and agreement.
+    const [tone, label] = entry.status === 'changed'
+      ? (entry.agreement?.category === 'none' ? ['none', 'Completely different'] : ['partial', 'Partly changed'])
+      : rowStatus[entry.status] ?? ['empty', 'Key issue'];
+    const cell = h('th', null, { class: 'row-cell', rowspan: String(Math.max(fieldRows.length, 1)), title: positions.join(' · ') });
+    const status = h('span', null, { class: 'row-status' });
+    status.append(h('span', null, { class: 'swatch tone-' + tone, 'aria-hidden': 'true' }), label);
+    const [first, second] = [entry.original, entry.output];
+    const place = first != null && second != null ? (first === second ? 'row ' + first : `row ${first} → ${second}`) : positions[0] ?? '';
+    cell.append(h('span', entry.key, { class: 'row-key' }), status);
+    if (place) cell.append(h('span', place, { class: 'row-meta' }));
+    if (agreement?.compared) cell.append(h('span', `${agreement.matches}/${agreement.compared} fields match`, { class: 'row-meta' }));
+    if (entry.issue) cell.append(h('span', entry.issue, { class: 'row-meta' }));
+    if (!fieldRows.length) fieldRows.push(h('tr', null, { class: entry.status }));
+    if (fieldRows[0].children.length === 0) fieldRows[0].append(h('td', 'No compared fields', { class: 'no-fields', colspan: '3' }));
+    fieldRows[0].prepend(cell);
+    fieldRows[0].classList.add('record-start');
+    target.append(...fieldRows);
+    return;
   }
+  const header = h('tr', null, { class: 'group' });
+  const name = modes[entry.status] ?? (entry.status === 'same' ? 'Unchanged' : 'Key issue');
+  const title = h('th', name + ' · ' + entry.key, { colspan: '3' });
+  title.append(h('span', positions.join(' · '), { class: 'loc' }));
+  if (agreement) {
+    const { matches, compared } = agreement;
+    const score = compared ? `${matches} of ${compared} fields · ${Math.round(100 * matches / compared)}%` : 'No values to compare';
+    title.append(h('span', score, { class: 'score' }));
+  }
+  if (entry.issue) title.append(h('span', entry.issue, { class: 'score' }));
+  header.append(title);
+  target.append(header, ...fieldRows);
 }
 
 function paintSummary() {
@@ -510,11 +549,12 @@ function paintSummary() {
 }
 
 function paintSimilarity(score, title, parts) {
-  $('score').hidden = score == null;
+  $('show-similarity').setAttribute('aria-pressed', String(showSimilarity));
+  $('score').hidden = score == null || !showSimilarity;
   $('score').textContent = score == null ? '' : `${score}% similar`;
   $('score').title = title;
   const shown = parts.filter(part => part.count);
-  $('sim-bar').hidden = !shown.length;
+  $('sim-bar').hidden = !shown.length || !showSimilarity;
   $('sim-bar').replaceChildren(...shown.map(part => {
     const segment = h('span', null, { class: 'tone-' + part.tone });
     segment.style.flexGrow = part.count;
@@ -550,8 +590,16 @@ function paintTable() {
   const rows = filteredRows();
   const all = view === 'all';
   const pageSize = all ? 15 : 50;
-  $('result-tools').hidden = all || !rows.length;
+  rowColumn = rowLayout === 'column' && !phone.matches;
+  $('diff-cols').replaceChildren(...(rowColumn ? [h('col', null, { class: 'row-col' })] : []),
+    h('col', null, { class: 'field-col' }), h('col'), h('col'));
+  $('diff-head').replaceChildren(...[...(rowColumn ? ['Row'] : []), 'Field', 'File 1', 'File 2'].map(text => h('th', text, { scope: 'col' })));
+  $('result-tools').hidden = false;
   $('text-layout').hidden = true;
+  $('row-layout').hidden = phone.matches;
+  $('rows-column').setAttribute('aria-pressed', String(rowLayout === 'column'));
+  $('rows-headers').setAttribute('aria-pressed', String(rowLayout === 'headers'));
+  $('open-differences').hidden = all || !rows.length;
   const first = page * pageSize;
   const slice = rows.slice(first, first + pageSize);
   const visible = all ? allRowEntries(input, result.fields, slice, textSimilarity) : slice;
@@ -584,8 +632,10 @@ function renderLine(line, side) {
 function paintText() {
   const split = textLayout === 'split';
   const body = document.createDocumentFragment();
-  $('result-tools').hidden = !result.groups.length;
-  $('text-layout').hidden = false;
+  $('result-tools').hidden = false;
+  $('text-layout').hidden = !result.groups.length;
+  $('row-layout').hidden = true;
+  $('open-differences').hidden = !result.groups.length;
   $('text-split').setAttribute('aria-pressed', String(split));
   $('text-unified').setAttribute('aria-pressed', String(!split));
   if (split) {
@@ -775,6 +825,8 @@ function resetApp() {
   view = 'differences';
   kind = 'table';
   textLayout = 'split';
+  rowLayout = 'column';
+  showSimilarity = true;
   fileSide = 0;
   result = input = undefined;
   if ($('viewer-dialog').open) $('viewer-dialog').close();
@@ -839,6 +891,17 @@ $('select-fields').onclick = () => $('fields').querySelectorAll('input').forEach
 $('clear-fields').onclick = () => $('fields').querySelectorAll('input').forEach(field => { field.checked = false; });
 $('apply-fields').onclick = applyFields;
 $('text-split').onclick = () => { textLayout = 'split'; paintText(); };
+for (const layout of ['column', 'headers']) {
+  $('rows-' + layout).onclick = () => { rowLayout = layout; savePreference(ROW_LAYOUT_KEY, layout); paintTable(); };
+}
+$('show-similarity').onclick = () => {
+  showSimilarity = !showSimilarity;
+  savePreference(SIMILARITY_KEY, showSimilarity ? 'on' : 'off');
+  paint();
+};
+phone.addEventListener('change', () => {
+  if (result && kind === 'table' && view !== 'files' && !$('comparison').hidden) paintTable();
+});
 $('text-unified').onclick = () => { textLayout = 'unified'; paintText(); };
 $('open-differences').onclick = () => {
   const table = kind === 'text' ? textDiffTable(result.groups) : diffTable(filteredRows());

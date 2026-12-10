@@ -2,8 +2,10 @@
 // Local only panel can list and clear all of it.
 export const STORAGE_PREFIX = 'plank-compare-';
 export const THEME_KEY = STORAGE_PREFIX + 'theme';
+export const ROW_LAYOUT_KEY = STORAGE_PREFIX + 'row-details';
+export const SIMILARITY_KEY = STORAGE_PREFIX + 'similarity';
 
-const labels = { [THEME_KEY]: 'Theme choice' };
+const labels = { [THEME_KEY]: 'Theme choice', [ROW_LAYOUT_KEY]: 'Row details layout', [SIMILARITY_KEY]: 'Similarity display' };
 
 export function browserStores() {
   const stores = [];
