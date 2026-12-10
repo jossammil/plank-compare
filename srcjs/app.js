@@ -1,4 +1,4 @@
-import { allRowEntries, availableFields, compare, compareText, decode, encode, suggestKey } from './engine.js';
+import { allRowEntries, availableFields, compare, compareText, decode, suggestKey } from './engine.js';
 import { compareColumns } from './table-diff.js';
 import { openFile } from './import.js';
 import { createPlankPane, setupPlankPreview } from './plank-preview.js';
@@ -26,7 +26,6 @@ let fileSide = 0;
 let themeStorage;
 try { themeStorage = localStorage; } catch { /* local file without storage */ }
 let embedded = JSON.parse($('embedded').textContent);
-let example = !embedded;
 let locked = embedded?.scope === 'review';
 let keys = embedded?.keys ?? [];
 let selectedFields = embedded?.fields ?? embedded?.result?.fields ?? null;
@@ -72,15 +71,6 @@ function fromPayload(label, data) {
   return { name: label.name, sheets: [label.sheet], get: () => data };
 }
 
-function demo(name, raw) {
-  const data = {
-    columns: ['Case ID', 'Setting', 'Review status'],
-    rows: raw.map(row => row.map(value => encode('Text', value))),
-    numbers: raw.map((_, index) => index + 2),
-  };
-  return fromPayload({ name, sheet: 'Example table' }, data);
-}
-
 function putSource(side, expandPreview = false) {
   const source = sources[side];
   const label = locked ? embedded.labels[side] : null;
@@ -98,7 +88,6 @@ function putSource(side, expandPreview = false) {
   $('sheet-label-' + side).hidden = !sheets.length || !/\.xls[mx]$/i.test(label?.name ?? source?.name ?? '');
   $('file-' + side).closest('label').hidden = locked;
   $('swap').hidden = locked;
-  $('example-note').hidden = !example;
   paintPreview(side, expandPreview);
 }
 
@@ -583,13 +572,6 @@ function paintText() {
 
 async function load(side, file) {
   if (!file || locked) return;
-  if (example) {
-    sources.fill(null);
-    selected.fill('');
-    putSource(0);
-    putSource(1);
-    example = false;
-  }
   embedded = null;
   const request = ++pending[side];
   sources[side] = null;
@@ -744,7 +726,7 @@ function resetApp() {
   selected.fill('');
   errors.fill('');
   embedded = null;
-  example = locked = false;
+  locked = false;
   keys = [];
   selectedFields = null;
   textSimilarity = false;
@@ -829,17 +811,7 @@ function changePage(offset) {
 $('previous').onclick = () => changePage(-1);
 $('next').onclick = () => changePage(1);
 
-if (example) {
-  sources[0] = demo('file-1-example.csv', [
-    ['DEMO-001', 'County jail', 'Pending'], ['DEMO-002', 'State prison', 'Reviewed'],
-    ['DEMO-003', 'County jail', 'Pending'],
-  ]);
-  sources[1] = demo('file-2-example.csv', [
-    ['DEMO-002', 'State prison', 'Reviewed'], ['DEMO-001', 'County jail', 'Reviewed'],
-    ['DEMO-004', 'State prison', 'Reviewed'],
-  ]);
-  keys = ['Case ID'];
-} else if (!locked) {
+if (embedded && !locked) {
   embedded.labels.forEach((label, side) => { sources[side] = fromPayload(label, embedded.data[side]); });
 }
 [0, 1].forEach(side => {
