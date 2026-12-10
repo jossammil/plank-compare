@@ -5,7 +5,7 @@ const style = `
 .local-menu>summary{list-style:none;height:38px;display:flex;align-items:center;gap:7px;padding:0 11px;border-radius:7px;cursor:pointer;
   border:1px solid var(--local-ok-line);background:var(--local-ok-bg);color:var(--local-ok-ink);font-size:14px;white-space:nowrap}
 .local-menu>summary::-webkit-details-marker{display:none}
-.local-menu>summary::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
+.local-menu .local-icon{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .local-menu[data-state="online"]>summary{border-color:var(--local-warn-line);background:var(--local-warn-bg);color:var(--local-warn-ink)}
 .local-menu .local-beta{font-size:11px;padding:0 5px;border:1px solid currentColor;border-radius:4px;opacity:.85}
 .local-panel{position:absolute;right:0;top:calc(100% + 6px);z-index:6;width:min(380px,calc(100vw - 24px));padding:12px 14px;display:grid;gap:9px;
@@ -55,6 +55,20 @@ export function formatSize(bytes) {
   return bytes >= 1e6 ? (bytes / 1e6).toFixed(1) + ' MB' : Math.max(1, Math.round(bytes / 1e3)) + ' KB';
 }
 
+function shieldIcon() {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('class', 'local-icon');
+  svg.setAttribute('aria-hidden', 'true');
+  for (const d of ['M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z', 'M9.5 11.5h5v4h-5z', 'M10.5 11.5V10a1.5 1.5 0 0 1 3 0v1.5']) {
+    const path = document.createElementNS(ns, 'path');
+    path.setAttribute('d', d);
+    svg.append(path);
+  }
+  return svg;
+}
+
 /**
  * options.uses: { host: 'when it is used' }, options.sourceUrl, options.storedItems(),
  * options.clearData(), options.saveApp() -> size in bytes, options.onLock().
@@ -69,7 +83,7 @@ export function mountLocalBadge(container, options) {
   const menu = element('details', null, { class: 'local-menu', 'data-state': 'local' });
   const summary = element('summary');
   const label = element('span', 'Local only');
-  summary.append(label, element('span', 'beta', { class: 'local-beta' }));
+  summary.append(shieldIcon(), label, element('span', 'beta', { class: 'local-beta' }));
   const panel = element('div', null, { class: 'local-panel', role: 'group', 'aria-label': 'What this page contacts and stores' });
   menu.append(summary, panel);
   container.prepend(menu);
