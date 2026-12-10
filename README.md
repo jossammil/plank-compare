@@ -45,6 +45,15 @@ Word and PDF text readers are bundled and load only when needed.
 
 A saved HTML file includes the data shown in the review or the full comparison, and opens offline by double-clicking. The moon and sun button switches between Daylight and the amber-on-black Field Terminal theme.
 
+### Try the examples
+
+[docs/examples](docs/examples) has two pairs of files to try:
+
+- **[plush_inventory_march.csv](docs/examples/plush_inventory_march.csv) and [plush_inventory_april.csv](docs/examples/plush_inventory_april.csv)**: a toy shop's stock list. The app matches rows by `id` and shows partly changed rows, a reused ID (completely different), rows only in one file, and a misspelled name that the Jaro–Winkler option counts as a close match.
+- **[closing_checklist_v1.txt](docs/examples/closing_checklist_v1.txt) and [closing_checklist_v2.txt](docs/examples/closing_checklist_v2.txt)**: a short text file with edited, removed, and added lines.
+
+These are fan-made, fictional samples. The shop, prices, stock counts, and checklist are invented. Character names from Poppy Playtime and Five Nights at Freddy's belong to their owners, and this project isn't affiliated with either game.
+
 ## From R
 
 Install the package from this repository. R 4.2 or newer is required; the built viewer ships with the package.
