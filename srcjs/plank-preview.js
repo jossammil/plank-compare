@@ -14,6 +14,28 @@ function loadViewer() {
   script.remove();
 }
 
+// Plank saves its own look and minimal-view choices, and saved ones win over the
+// options passed to mount. Clear them so the viewer always opens in the plain
+// light or dark theme that matches this page.
+const LOOK_KEYS = ['theme', 'accent', 'ink', 'font', 'mono', 'size', 'density', 'controls', 'decor', 'shape', 'uifont', 'contrast', 'minimal'];
+function plankStore(action) {
+  try { action(localStorage); } catch { /* storage is blocked for some local files */ }
+}
+const clearSavedLook = () => plankStore(store => LOOK_KEYS.forEach(key => store.removeItem('plank.' + key)));
+// Plank's tabbed shell does not pass a minimal option on to the table, but it
+// reads the saved choice. Set it only while tables are built (both file panes
+// can open at once), then remove it.
+let building = 0;
+async function buildMinimal(build) {
+  if (building++ === 0) clearSavedLook();
+  plankStore(store => store.setItem('plank.minimal', '1'));
+  try {
+    return await build();
+  } finally {
+    if (--building === 0) clearSavedLook();
+  }
+}
+
 export function createPlankPane(mount, status) {
   let request = 0;
   function reset() {
@@ -38,9 +60,11 @@ export function createPlankPane(mount, status) {
     try {
       loadViewer();
       const file = new File([previewParquet(table)], name, { type: 'application/vnd.apache.parquet' });
-      window.Plank.mount(mount, { title: name, theme: dark ? 'dark' : 'light' });
-      const viewer = mount.pqshell;
-      await viewer.openFiles([file]);
+      const viewer = await buildMinimal(async () => {
+        window.Plank.mount(mount, { title: name, theme: dark ? 'dark' : 'light' });
+        await mount.pqshell.openFiles([file]);
+        return mount.pqshell;
+      });
       if (request !== current) {
         viewer.destroy();
         return;
@@ -51,7 +75,11 @@ export function createPlankPane(mount, status) {
       if (request === current) status.textContent = error.message;
     }
   }
-  return { open, reset, refresh: () => mount.plank?.refreshLook?.() };
+  function refresh() {
+    clearSavedLook();
+    mount.plank?.refreshLook?.();
+  }
+  return { open, reset, refresh };
 }
 
 export function setupPlankPreview() {

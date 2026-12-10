@@ -14,7 +14,7 @@ The **local** badge (a shield) in the header shows what the page has contacted a
 
 ## Using it
 
-Open [Plank Compare](https://jossammil.github.io/plank-compare/), then choose or drop a file in **File 1** and **File 2**. Each file opens a small preview so you can check the column names and values before choosing keys. **Open in Plank** shows the selected worksheet, complete table, or full text in Plank’s viewer. You can also open the differences (the arrow icon beside the view tabs) or key issues there.
+Open [Plank Compare](https://jossammil.github.io/plank-compare/), then choose or drop a file in **File 1** and **File 2**. Each file opens a small preview so you can check the column names and values before choosing keys. **Open in Plank** shows the selected worksheet, complete table, or full text in Plank’s viewer. You can also open the differences (the arrow icon beside the view tabs) or key issues there. The viewer always opens with just the table, in a plain light or dark theme to match the page; its corner button brings back the toolbar and column list.
 
 For tables, choose a shared key or combination of key columns when row order differs. Use **Compared fields** to select the fields that matter for this comparison. All non-key fields start selected, including fields present in only one file. The schema summary shows column changes independently of that selection.
 
