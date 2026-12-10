@@ -154,7 +154,6 @@ footer p{max-width:76ch;margin-top:5px}
 .files>.file:last-child{grid-column:3}
 .swap{align-self:center;width:34px;height:34px;padding:0;font-size:18px;line-height:1}
 @media(max-width:700px){.files{grid-template-columns:minmax(0,1fr)}.files>.file:last-child{grid-column:auto}.swap{justify-self:center;transform:rotate(90deg)}}
-.banner{margin:0 0 14px;padding:8px 12px;border:1px solid var(--accent);background:var(--soft);border-radius:7px;font-size:14px}
 dialog form h2{margin-bottom:8px}
 #reset-dialog{width:min(440px,calc(100% - 22px));border:1px solid var(--border);border-radius:9px;background:var(--panel);color:var(--ink);padding:18px 20px}
 #reset-dialog::backdrop{background:#111a29a0}
@@ -176,7 +175,7 @@ button.danger{background:#a32d2d;border-color:#a32d2d;color:white;font-weight:65
 @media print{
   :root,[data-theme]{color-scheme:light;--paper:#fff;--ink:#111;--muted:#444;--line:#bbb;--panel:#fff;--border:#999;--thead:#e6ebf0;--reverse:#111;--group:#f0f3f6;--field:#222;--green:#e6f4e8;--red:#fbe9e9}
   body{font-family:system-ui,sans-serif;background:#fff}
-  .app-tools,.choose,.swap,.banner,.file-preview,.view-switch,.result-tools,.pager,.settings,.file-tabs,footer,#issues .preview-actions{display:none!important}
+  .app-tools,.choose,.swap,.file-preview,.view-switch,.result-tools,.pager,.settings,.file-tabs,footer,#issues .preview-actions{display:none!important}
   .file{border-style:solid}
   .table-frame,.text-result{overflow:visible;border-color:#bbb}
   tr,.text-line{break-inside:avoid}
@@ -227,7 +226,6 @@ button.danger{background:#a32d2d;border-color:#a32d2d;color:white;font-weight:65
       <button class="theme-toggle" id="theme" type="button" aria-label="Switch to dark theme" title="Switch to dark theme">☾</button>
     </div>
   </header>
-  <p id="example-note" class="banner" hidden>This is a fictional example. Drop your own files on File 1 and File 2, or use Choose file.</p>
   <div class="files">
     <section class="file" aria-labelledby="title-0">
       <div class="source-line">

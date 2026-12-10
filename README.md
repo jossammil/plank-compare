@@ -2,7 +2,7 @@
 
 Compare an original file against a revised file, in your browser, with nothing uploaded.
 
-![Plank Compare showing the differences between two example tables](docs/screenshot.png)
+![Plank Compare ready for two files, with the Local only badge, Export and Reset in the header](docs/screenshot.png)
 
 ## Privacy
 
@@ -14,7 +14,7 @@ The **Local only** badge in the header shows what the page has contacted and sto
 
 ## Using it
 
-Open [Plank Compare](https://jossammil.github.io/plank-compare/) to try a fictional example, then choose or drop a file in **File 1** and **File 2**. Each file opens a small preview so you can check the column names and values before choosing keys. **Open in Plank** shows the selected worksheet, complete table, or full text in Plank’s viewer. You can also open the differences or key issues there.
+Open [Plank Compare](https://jossammil.github.io/plank-compare/), then choose or drop a file in **File 1** and **File 2**. Each file opens a small preview so you can check the column names and values before choosing keys. **Open in Plank** shows the selected worksheet, complete table, or full text in Plank’s viewer. You can also open the differences or key issues there.
 
 For tables, choose a shared key or combination of key columns when row order differs. Use **Compared fields** to select the fields that matter for this comparison. All non-key fields start selected, including fields present in only one file. The schema summary shows column changes independently of that selection.
 
@@ -83,6 +83,6 @@ R CMD build .
 R CMD check --no-manual plankcompare_*.tar.gz
 ```
 
-`srcjs/engine.js` is the shared comparison engine. The build writes the Pages site to `dist/` and bundles the HTML viewer and JS engine into `inst/app/`, allowing the R package to install without Node. The app starts with a fictional example. The GitHub Actions workflow builds and publishes it from `main`.
+`srcjs/engine.js` is the shared comparison engine. The build writes the Pages site to `dist/` and bundles the HTML viewer and JS engine into `inst/app/`, allowing the R package to install without Node. The app starts blank. The GitHub Actions workflow builds and publishes it from `main`.
 
 The table and text comparison code was adapted from [DENR](https://github.com/jossammil/denr-app). The browser workbook and Parquet paths build on [Plank](https://github.com/jossammil/plank). The full Plank viewer is bundled from the pinned upstream build recorded in `srcjs/vendor/plank/VERSION.json` and starts when you open a preview. Browser document extraction uses [Mammoth](https://github.com/mwilliamson/mammoth.js) and [PDF.js](https://mozilla.github.io/pdf.js/). The package and viewer include the third-party license notices.
