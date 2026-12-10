@@ -2,12 +2,12 @@
 // page has contacted and stored. Self-contained so other local apps can reuse it.
 const style = `
 .local-menu{position:relative}
-.local-menu>summary{list-style:none;height:38px;display:flex;align-items:center;gap:7px;padding:0 11px;border-radius:7px;cursor:pointer;
-  border:1px solid var(--local-ok-line);background:var(--local-ok-bg);color:var(--local-ok-ink);font-size:14px;white-space:nowrap}
+.local-menu>summary{list-style:none;height:var(--tool-h,28px);display:flex;align-items:center;gap:6px;padding:0 9px;border-radius:6px;cursor:pointer;
+  border:1px solid var(--local-ok-line);background:var(--local-ok-bg);color:var(--local-ok-ink);font-size:13px;white-space:nowrap}
 .local-menu>summary::-webkit-details-marker{display:none}
-.local-menu .local-icon{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.local-menu .local-icon{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .local-menu[data-state="online"]>summary{border-color:var(--local-warn-line);background:var(--local-warn-bg);color:var(--local-warn-ink)}
-.local-menu .local-beta{font-size:11px;padding:0 5px;border:1px solid currentColor;border-radius:4px;opacity:.85}
+.local-menu .local-beta{font-size:10px;line-height:1.3;padding:1px 5px;border:1px solid currentColor;border-radius:4px;opacity:.85}
 .local-panel{position:absolute;right:0;top:calc(100% + 6px);z-index:6;width:min(380px,calc(100vw - 24px));padding:12px 14px;display:grid;gap:9px;
   background:var(--panel,#fff);color:var(--ink,#111);border:1px solid var(--border,#999);border-radius:9px;box-shadow:0 8px 24px #0000001f;font-size:14px;line-height:1.45}
 .local-panel h2{font-size:15px;margin:0}

@@ -12,13 +12,13 @@
 [hidden]{display:none!important}
 body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
 main{padding:26px clamp(16px,3vw,42px) 48px}
-h1{display:flex;align-items:center;gap:10px;font-size:24px;line-height:1.2;font-weight:700;letter-spacing:-.025em;margin:0}
-h1::before{content:"";width:22px;height:3px;background:#dc6818;border-radius:2px;flex:none}
+h1{display:flex;align-items:center;gap:8px;font-size:15px;line-height:1.2;font-weight:600;color:var(--muted);margin:0}
+h1::before{content:"";width:12px;height:2px;background:#dc6818;border-radius:1px;flex:none}
 h2{font-size:18px;margin:0;letter-spacing:-.02em}
 p{margin:0}
 header,.bar,.source-line,.files,.pager,.stats,.key-actions{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
 header,.bar,.pager{justify-content:space-between}
-header{margin-bottom:21px}
+header{margin-bottom:14px}
 button,select,.choose{font:inherit;border:1px solid var(--border);border-radius:7px;padding:6px 10px;background:var(--panel);color:var(--ink)}
 button,summary,.choose{cursor:pointer}
 button:disabled{opacity:.55;cursor:default}
@@ -79,7 +79,7 @@ footer p{max-width:76ch;margin-top:5px}
   table{font-size:13px}
   .group .loc{display:block;margin:2px 0 0}
 }
-.theme-toggle{display:grid;place-items:center;width:38px;height:38px;padding:0;font-size:22px;line-height:1}
+.theme-toggle{display:grid;place-items:center;width:var(--tool-h)!important;padding:0!important;font-size:15px;line-height:1}
 .file-preview{min-width:0}
 .file-preview summary{color:var(--muted);font-size:13px}
 .preview-actions{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin:7px 0}
@@ -153,13 +153,7 @@ footer p{max-width:76ch;margin-top:5px}
 .subbar .note{font-size:12px}
 .subbar .result-tools{margin:0 0 0 auto}
 @media(max-width:700px){#agreement:not(:empty){border-left:0;padding-left:0}}
-@media(max-width:480px){
-  .app-tools{gap:5px;flex-wrap:nowrap;font-size:14px}
-  .app-tools>button,.menu>summary,.local-menu>summary{height:34px}
-  .menu>summary,.app-tools>button:not(.theme-toggle){padding:0 9px}
-  .local-menu>summary{padding:0 8px!important;gap:5px!important;font-size:13px!important}
-  .theme-toggle{width:34px;font-size:19px}
-}
+@media(max-width:480px){.app-tools{gap:5px;flex-wrap:nowrap}}
 .option-search,.score-switch{display:flex;align-items:center;flex-wrap:wrap;gap:6px;font-size:13px;margin:5px 0 8px}
 .option-search input{font:inherit;background:var(--panel);color:var(--ink);border:1px solid var(--border);border-radius:5px;padding:3px 6px;max-width:100%}
 .stats button:disabled{cursor:default}
@@ -172,8 +166,10 @@ footer p{max-width:76ch;margin-top:5px}
 .pane-mount{min-height:0;flex:1;overflow:hidden}
 .pane-status{font-size:13px;padding:6px 10px}
 @media(max-width:840px){.file-tabs{display:flex}.file-panes{grid-template-columns:minmax(0,1fr)}}
-.app-tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.app-tools>button{height:38px}
+.app-tools{--tool-h:28px;display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:13px}
+@media(pointer:coarse){.app-tools{--tool-h:32px}}
+.app-tools>button,.app-tools .menu>summary{height:var(--tool-h);padding:0 10px;border-color:var(--line);border-radius:6px}
+.app-tools>button:hover,.app-tools .menu>summary:hover{border-color:var(--border)}
 .file{border-style:dashed;border-color:var(--border)}
 .file.has-file{border-style:solid;border-color:var(--line)}
 .file.dragging{border:1px dashed var(--accent);background:var(--soft)}
@@ -190,9 +186,9 @@ dialog form h2{margin-bottom:8px}
 button.danger{background:#a32d2d;border-color:#a32d2d;color:white;font-weight:650}
 [data-theme="terminal"] button.danger{background:#ff8a7a;border-color:#ff8a7a;color:#17130a}
 .menu{position:relative}
-.menu>summary{list-style:none;height:38px;display:flex;align-items:center;gap:6px;border:1px solid var(--border);border-radius:7px;background:var(--panel);padding:0 12px}
+.menu>summary{list-style:none;height:var(--tool-h,28px);display:flex;align-items:center;gap:6px;border:1px solid var(--border);border-radius:7px;background:var(--panel);padding:0 12px}
 .menu>summary::-webkit-details-marker{display:none}
-.menu>summary::after{content:"▾";font-size:12px;color:var(--muted)}
+.menu>summary::after{content:"▾";font-size:10px;color:var(--muted)}
 .menu-panel{position:absolute;right:0;top:calc(100% + 6px);z-index:5;width:max-content;min-width:250px;max-width:calc(100vw - 32px);display:grid;gap:2px;padding:6px;background:var(--panel);border:1px solid var(--border);border-radius:9px;box-shadow:0 8px 24px #0000001f}
 .menu-panel button{display:grid;grid-template-columns:18px 1fr auto;align-items:center;gap:10px;border:0;background:transparent;text-align:left;padding:7px 9px}
 .menu-panel button:hover:not(:disabled){background:var(--soft)}
@@ -1884,12 +1880,12 @@ plank_frame <- function(x) {
 <w:style w:type="paragraph" w:styleId="Heading2"><w:name w:val="heading 2"/><w:basedOn w:val="Normal"/><w:pPr><w:keepNext/><w:spacing w:before="160" w:after="40"/><w:outlineLvl w:val="1"/></w:pPr><w:rPr><w:b/><w:sz w:val="23"/></w:rPr></w:style>
 </w:styles>`;function sa(e){let t=[ie(ne(e.title),"Title"),ie(ne(`Created ${e.created} in your browser.`,'<w:color w:val="526273"/>')),ie(ne("Files"),"Heading1"),...e.files.map(i=>ie(ne(i.title+": ","<w:b/>")+ne(i.name+(i.detail?" \xB7 "+i.detail:"")))),ie(ne("Settings"),"Heading1"),...e.settings.map(([i,o])=>ie(ne(i+": ","<w:b/>")+ne(o))),ie(ne("Summary"),"Heading1"),ea(["Measure","Count"],e.summary.map(([i,o])=>[i,o.toLocaleString("en-US")]))];if(e.notes.length&&t.push(ie(ne("Notes"),"Heading1"),...e.notes.map(i=>ie(ne("\u2022 "+i)))),t.push(ie(ne("Differences"),"Heading1")),e.kind==="text"){e.lines.length||t.push(ie(ne("No text differences.")));let i={add:"2E6B34",del:"A32D2D",skip:"526273"};for(let o of e.lines){let s=i[o.type]?`<w:color w:val="${i[o.type]}"/>`:"";t.push(ie(ne(jn(o),`<w:rFonts w:ascii="Consolas" w:hAnsi="Consolas"/><w:sz w:val="18"/>${s}`),"",'<w:spacing w:after="0"/>'))}}else if(!e.changes.length)t.push(ie(ne("No differences in the selected fields.")));else for(let i of e.changes)if(t.push(ie(ne(i.heading),"Heading2")),i.detail&&t.push(ie(ne(i.detail,'<w:color w:val="526273"/>'))),i.fields.length){let o=i.fields.some(s=>s.note);t.push(ea(["Field","File 1","File 2",...o?["Note"]:[]],i.fields.map(s=>[s.name,s.before,s.after,...o?[s.note]:[]])))}e.issues?.length&&t.push(ie(ne("Key issues"),"Heading1"),...e.issues.map(i=>ie(ne("\u2022 "+i))));let r={"[Content_Types].xml":'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>',"_rels/.rels":'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>',"word/_rels/document.xml.rels":'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>',"word/document.xml":'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>'+t.join("")+'<w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1080" w:right="1080" w:bottom="1080" w:left="1080" w:header="720" w:footer="720" w:gutter="0"/></w:sectPr></w:body></w:document>',"word/styles.xml":$u};return as(Object.fromEntries(Object.entries(r).map(([i,o])=>[i,_n(o)])),{level:6,mtime:new Date(1980,0,1)})}var qu=`
 .local-menu{position:relative}
-.local-menu>summary{list-style:none;height:38px;display:flex;align-items:center;gap:7px;padding:0 11px;border-radius:7px;cursor:pointer;
-  border:1px solid var(--local-ok-line);background:var(--local-ok-bg);color:var(--local-ok-ink);font-size:14px;white-space:nowrap}
+.local-menu>summary{list-style:none;height:var(--tool-h,28px);display:flex;align-items:center;gap:6px;padding:0 9px;border-radius:6px;cursor:pointer;
+  border:1px solid var(--local-ok-line);background:var(--local-ok-bg);color:var(--local-ok-ink);font-size:13px;white-space:nowrap}
 .local-menu>summary::-webkit-details-marker{display:none}
-.local-menu .local-icon{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.local-menu .local-icon{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .local-menu[data-state="online"]>summary{border-color:var(--local-warn-line);background:var(--local-warn-bg);color:var(--local-warn-ink)}
-.local-menu .local-beta{font-size:11px;padding:0 5px;border:1px solid currentColor;border-radius:4px;opacity:.85}
+.local-menu .local-beta{font-size:10px;line-height:1.3;padding:1px 5px;border:1px solid currentColor;border-radius:4px;opacity:.85}
 .local-panel{position:absolute;right:0;top:calc(100% + 6px);z-index:6;width:min(380px,calc(100vw - 24px));padding:12px 14px;display:grid;gap:9px;
   background:var(--panel,#fff);color:var(--ink,#111);border:1px solid var(--border,#999);border-radius:9px;box-shadow:0 8px 24px #0000001f;font-size:14px;line-height:1.45}
 .local-panel h2{font-size:15px;margin:0}
