@@ -71,7 +71,7 @@ function fromPayload(label, data) {
   return { name: label.name, sheets: [label.sheet], get: () => data };
 }
 
-function putSource(side, expandPreview = false) {
+function putSource(side, keepPreviewOpen = false) {
   const source = sources[side];
   const label = locked ? embedded.labels[side] : null;
   const select = $('sheet-' + side);
@@ -88,7 +88,7 @@ function putSource(side, expandPreview = false) {
   $('sheet-label-' + side).hidden = !sheets.length || !/\.xls[mx]$/i.test(label?.name ?? source?.name ?? '');
   $('file-' + side).closest('label').hidden = locked;
   $('swap').hidden = locked;
-  paintPreview(side, expandPreview);
+  paintPreview(side, keepPreviewOpen);
 }
 
 function extractionNote(document) {
@@ -110,6 +110,7 @@ function paintPreview(side, expand) {
   panel.replaceChildren();
   panel.hidden = locked || !source;
   panel.open = expand && !panel.hidden;
+  if (!locked) $('meta-' + side).textContent = '';
   if (panel.hidden) return;
 
   let table;
@@ -121,7 +122,8 @@ function paintPreview(side, expand) {
   }
   const visibleRows = table.rows.slice(0, 5);
   const visibleColumns = table.columns.slice(0, 12);
-  const count = isText ? `first ${table.rows.length.toLocaleString()} ${table.rows.length === 1 ? 'line' : 'lines'}` :
+  const lines = isText ? (source.text.match(/\n/g)?.length ?? 0) + (source.text && !source.text.endsWith('\n') ? 1 : 0) : 0;
+  $('meta-' + side).textContent = isText ? `${lines.toLocaleString()} ${lines === 1 ? 'line' : 'lines'}` :
     `${table.rows.length.toLocaleString()} rows × ${table.columns.length.toLocaleString()} columns`;
   const open = h('button', 'Open in Plank', { type: 'button', class: 'plank-button', 'aria-label': `Open File ${side + 1} in Plank` });
   const title = sourceTitle(side);
@@ -134,7 +136,7 @@ function paintPreview(side, expand) {
   ].filter(Boolean);
   if (cut.length) tools.append(h('span', cut.join(' · '), { class: 'note' }));
   tools.append(open);
-  panel.append(h('summary', 'Preview · ' + count), tools);
+  panel.append(h('summary', 'Preview'), tools);
   if (!visibleColumns.length) return;
 
   const grid = h('div', null, { class: 'preview-grid', role: 'region', 'aria-label': `File ${side + 1} preview`, tabindex: '0' });
@@ -233,6 +235,7 @@ function showMatching() {
   $('comparison').hidden = false;
   $('diff-title').textContent = 'Match rows';
   $('row-summary').textContent = '';
+  $('diff-count').textContent = '';
   $('key-picker').hidden = false;
   $('key-picker').open = true;
   $('field-picker').hidden = true;
@@ -251,8 +254,8 @@ function paint() {
   const context = locked ? 'Saved review · ' : embedded ? 'Saved comparison · ' : '';
   $('key-picker').hidden = $('field-picker').hidden = kind !== 'table' || locked;
   if (kind === 'table') {
-    const [left, right] = result.rowCounts;
-    message(context + `File 1 · ${left.toLocaleString()} rows  /  File 2 · ${right.toLocaleString()} rows`);
+    if (locked) result.rowCounts.forEach((count, side) => { $('meta-' + side).textContent = `${count.toLocaleString()} rows`; });
+    message(context.replace(/ · $/, ''));
     $('row-summary').textContent = result.paired == null ? '' :
       `${result.paired.toLocaleString()} paired rows · ${result.fields.length.toLocaleString()} compared fields`;
     setKeys();
@@ -261,10 +264,11 @@ function paint() {
     paintIssues();
     paintSummary();
   } else {
-    $('row-summary').textContent = '';
+    $('row-summary').textContent = `${result.added.toLocaleString()} ${result.added === 1 ? 'line' : 'lines'} added · ${result.removed.toLocaleString()} ${result.removed === 1 ? 'line' : 'lines'} removed`;
+    $('diff-count').textContent = '';
     $('issues').hidden = true;
     for (const id of ['schema', 'filters', 'agreement']) $(id).replaceChildren();
-    message(context + `${result.added.toLocaleString()} ${result.added === 1 ? 'line' : 'lines'} added · ${result.removed.toLocaleString()} ${result.removed === 1 ? 'line' : 'lines'} removed`);
+    message(context.replace(/ · $/, ''));
   }
   paintView();
 }
@@ -281,8 +285,9 @@ function setView(next, selection = 'all') {
 }
 
 function paintView() {
-  $('view-switch').hidden = locked;
-  $('view-all').hidden = kind !== 'table';
+  $('view-switch').hidden = false;
+  $('view-all').hidden = kind !== 'table' || locked;
+  $('view-files').hidden = locked;
   $('view-all').disabled = !result;
   ['differences', 'all', 'files'].forEach(name =>
     $('view-' + name).setAttribute('aria-pressed', String(view === name))
@@ -317,7 +322,7 @@ function paintFileView() {
 }
 
 function setKeys(columns = result.columns.common) {
-  $('match-label').textContent = keys ? 'Match rows by ' + (keys.length ? keys.join(' + ') : 'row position') : 'Choose matching columns';
+  $('match-label').textContent = keys ? 'Match: ' + (keys.length ? keys.join(' + ') : 'row position') : 'Choose matching columns';
   const items = columns.map(name => {
     const label = h('label');
     const check = h('input', null, { value: name, type: 'checkbox' });
@@ -347,7 +352,7 @@ function selectKeys(next) {
 function paintFields() {
   const available = availableFields(input, keys);
   const picked = new Set(result.fields);
-  $('field-label').textContent = 'Compared fields · ' + picked.size + ' of ' + available.length;
+  $('field-label').textContent = 'Fields: ' + picked.size + ' of ' + available.length;
   const items = available.map(name => {
     const label = h('label');
     const check = h('input', null, { value: name, type: 'checkbox' });
@@ -473,10 +478,11 @@ function summaryButton(label, count, targetView, targetFilter, options = {}) {
 
 function paintSummary() {
   const active = document.activeElement?.dataset.filter;
+  const different = result.different ?? result.counts.changed + result.counts.added + result.counts.removed;
+  $('diff-count').textContent = different.toLocaleString();
+  $('view-differences').title = 'Rows different: changed values plus rows present on only one side.' +
+    (result.counts.type ? ' Type-only differences have their own count.' : '');
   const buttons = [
-    summaryButton('Total rows different', result.different ?? result.counts.changed + result.counts.added + result.counts.removed,
-      'differences', result.counts.type ? 'different' : 'all',
-      { title: 'Changed values plus rows present on only one side. Type-only differences have their own count.' }),
     ...(result.counts.type ? [summaryButton('All differences', result.entries.length, 'differences', 'all')] : []),
     // Empty categories are left out to keep the filters short.
     ...Object.entries(modes).filter(([id]) => result.counts[id])
@@ -595,7 +601,7 @@ async function load(side, file) {
   } finally {
     if (request === pending[side]) reading[side] = false;
   }
-  putSource(side, true);
+  putSource(side);
   run({ auto: true, negotiate: true });
 }
 
@@ -702,7 +708,7 @@ for (const side of [0, 1]) {
   };
   $('sheet-' + side).onchange = event => {
     selected[side] = event.currentTarget.value;
-    paintPreview(side, true);
+    paintPreview(side, $('preview-' + side).open);
     run({ auto: true });
   };
 }
@@ -769,14 +775,20 @@ for (const button of document.querySelectorAll('.export')) {
   };
 }
 document.addEventListener('click', event => {
+  for (const picker of document.querySelectorAll('.picker[open]')) if (!picker.contains(event.target)) picker.open = false;
   if (!$('export-menu').contains(event.target)) $('export-menu').open = false;
+});
+for (const picker of document.querySelectorAll('.picker')) picker.addEventListener('keydown', event => {
+  if (event.key !== 'Escape' || !picker.open) return;
+  picker.open = false;
+  picker.querySelector('summary').focus();
 });
 $('export-menu').addEventListener('keydown', event => {
   if (event.key !== 'Escape' || !$('export-menu').open) return;
   $('export-menu').open = false;
   $('export-menu').querySelector('summary').focus();
 });
-$('view-differences').onclick = () => setView('differences');
+$('view-differences').onclick = () => setView('differences', kind === 'table' && result?.counts?.type ? 'different' : 'all');
 $('view-all').onclick = () => setView('all');
 $('view-files').onclick = () => setView('files');
 for (const side of [0, 1]) $('view-file-' + side).onclick = () => { fileSide = side; paintFileView(); };
@@ -806,7 +818,7 @@ $('clear-key').onclick = () => selectKeys([]);
 function changePage(offset) {
   page += offset;
   paintTable();
-  $('view-switch').scrollIntoView({ block: 'start' });
+  $('controls').scrollIntoView({ block: 'start' });
 }
 $('previous').onclick = () => changePage(-1);
 $('next').onclick = () => changePage(1);

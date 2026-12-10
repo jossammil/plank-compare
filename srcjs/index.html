@@ -36,6 +36,7 @@ button.primary{background:var(--accent);border-color:var(--accent);color:white;f
 .choose input{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}
 .note,.status,#key-error{font-size:13px;color:var(--muted)}
 .status{margin:12px 0}
+.status:empty{display:none}
 .status.error,#key-error:not(:empty){color:#8c2525;white-space:pre-line}
 .bar{align-items:flex-start;margin:17px 0 10px}
 .stats{margin:10px 0;gap:7px}
@@ -43,9 +44,7 @@ button.primary{background:var(--accent);border-color:var(--accent);color:white;f
 .stats button{font-size:13px;padding:4px 10px;background:transparent}
 .stats [aria-pressed="true"]{background:var(--soft);border-color:var(--accent);color:var(--ink);font-weight:650}
 .count{font-variant-numeric:tabular-nums}
-#key-picker{position:relative}
-#key-picker summary{font-size:13px;border:1px solid var(--border);border-radius:7px;background:var(--panel);padding:6px 10px;overflow-wrap:anywhere;max-width:400px}
-.key-panel{margin-top:8px;padding:12px;background:var(--panel);border:1px solid var(--line);border-radius:8px;max-width:600px}
+.key-panel{position:absolute;left:0;top:calc(100% + 6px);z-index:6;width:min(560px,calc(100vw - 32px));padding:12px;background:var(--panel);border:1px solid var(--border);border-radius:9px;box-shadow:0 8px 24px #0000001f}
 .key-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,175px),1fr));gap:5px 16px;margin:7px 0;max-height:200px;overflow:auto}
 .key-options label{display:flex;align-items:baseline;gap:5px;overflow-wrap:anywhere}
 .key-options input{accent-color:var(--accent)}
@@ -81,7 +80,7 @@ footer p{max-width:76ch;margin-top:5px}
   .group .loc{display:block;margin:2px 0 0}
 }
 .theme-toggle{display:grid;place-items:center;width:38px;height:38px;padding:0;font-size:22px;line-height:1}
-.file-preview{min-width:0;border-top:1px solid var(--line);padding-top:7px;margin-top:2px}
+.file-preview{min-width:0}
 .file-preview summary{color:var(--muted);font-size:13px}
 .preview-actions{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin:7px 0}
 .plank-button{padding:3px 8px;font-size:13px}
@@ -96,7 +95,7 @@ footer p{max-width:76ch;margin-top:5px}
 .diff-tools,.result-tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .diff-tools button{font-size:13px;padding:4px 8px}
 .diff-tools [aria-pressed="true"]{background:var(--soft);border-color:var(--accent);font-weight:650}
-.result-tools{justify-content:space-between;margin-bottom:8px}
+
 .text-split-row,.text-split-header{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);min-width:280px}
 .text-split-header{background:var(--thead);color:var(--reverse);font-size:13px;font-weight:650}
 .text-split-header span{padding:6px 9px}
@@ -131,12 +130,41 @@ footer p{max-width:76ch;margin-top:5px}
 [data-theme="terminal"] .empty-result,[data-theme="terminal"] .group th{color:var(--ink)}
 @media(max-width:420px){.file{flex-basis:100%}.text-line{grid-template-columns:26px 26px 14px minmax(9em,1fr);font-size:12px}}
 .settings{display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap}
-#field-picker summary{font-size:13px;border:1px solid var(--border);border-radius:7px;background:var(--panel);padding:6px 10px}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.meta:not(:empty)::before{content:" · "}
+.file{gap:6px;padding:11px 14px}
+.controls{position:sticky;top:0;z-index:4;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;background:var(--paper);padding:8px 0;margin:14px 0 0}
+.settings{align-items:center}
+.picker{position:relative}
+.picker>summary{list-style:none;display:flex;align-items:center;gap:6px;font-size:13px;border:1px solid var(--border);border-radius:7px;background:var(--panel);padding:5px 10px;max-width:340px;overflow-wrap:anywhere}
+.picker>summary::-webkit-details-marker{display:none}
+.picker>summary::after{content:"▾";font-size:11px;color:var(--muted)}
+.mode-label{font-size:13px;color:var(--muted)}
+.mode-label select{font-size:13px;padding:4px 7px}
+.view-switch{display:flex;border:1px solid var(--border);border-radius:7px;overflow:hidden;background:var(--panel)}
+.view-switch button{border:0;border-radius:0;font-size:13px;padding:5px 11px;background:transparent}
+.view-switch button+button{border-left:1px solid var(--line)}
+.view-switch [aria-pressed="true"]{background:var(--soft);color:var(--ink);font-weight:650;box-shadow:inset 0 -2px var(--accent)}
+.view-switch .count:not(:empty){margin-left:3px;font-variant-numeric:tabular-nums}
+.subbar{display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap;margin:4px 0 10px}
+.subbar .stats{margin:0;gap:5px}
+.subbar .stats button{font-size:12px;padding:2px 9px;border-radius:999px}
+#agreement:not(:empty){padding-left:10px;border-left:1px solid var(--line)}
+.subbar .note{font-size:12px}
+.subbar .result-tools{margin:0 0 0 auto}
+@media(max-width:700px){#agreement:not(:empty){border-left:0;padding-left:0}}
+@media(max-width:480px){
+  .app-tools{gap:5px;flex-wrap:nowrap;font-size:14px}
+  .app-tools>button,.menu>summary,.local-menu>summary{height:34px}
+  .menu>summary,.app-tools>button:not(.theme-toggle){padding:0 9px}
+  .local-menu>summary{padding:0 8px!important;gap:5px!important;font-size:13px!important}
+  .theme-toggle{width:34px;font-size:19px}
+}
 .option-search,.score-switch{display:flex;align-items:center;flex-wrap:wrap;gap:6px;font-size:13px;margin:5px 0 8px}
 .option-search input{font:inherit;background:var(--panel);color:var(--ink);border:1px solid var(--border);border-radius:5px;padding:3px 6px;max-width:100%}
 .stats button:disabled{cursor:default}
 #agreement .note{margin-right:4px}
-.view-switch{position:sticky;top:0;z-index:3;background:var(--paper);padding:6px 0;margin:6px 0 9px}
+
 .file-tabs{display:none;margin:0 0 10px}
 .file-panes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .plank-pane{height:clamp(380px,70vh,870px);min-width:0;display:flex;flex-direction:column;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--panel)}
@@ -166,16 +194,18 @@ button.danger{background:#a32d2d;border-color:#a32d2d;color:white;font-weight:65
 .menu>summary::-webkit-details-marker{display:none}
 .menu>summary::after{content:"▾";font-size:12px;color:var(--muted)}
 .menu-panel{position:absolute;right:0;top:calc(100% + 6px);z-index:5;width:max-content;min-width:250px;max-width:calc(100vw - 32px);display:grid;gap:2px;padding:6px;background:var(--panel);border:1px solid var(--border);border-radius:9px;box-shadow:0 8px 24px #0000001f}
-.menu-panel button{display:flex;justify-content:space-between;align-items:baseline;gap:16px;border:0;background:transparent;text-align:left;padding:7px 9px}
+.menu-panel button{display:grid;grid-template-columns:18px 1fr auto;align-items:center;gap:10px;border:0;background:transparent;text-align:left;padding:7px 9px}
 .menu-panel button:hover:not(:disabled){background:var(--soft)}
-.menu-panel button span{color:var(--muted);font:12px var(--mono)}
+.menu-panel button span{color:var(--muted);font:12px var(--mono);margin-left:12px}
+.icon{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.menu-panel .icon{color:var(--muted)}
 .menu-panel hr{border:0;border-top:1px solid var(--line);margin:4px 0;width:100%}
 .menu-panel .note{padding:4px 9px}
 #print-report{display:none}
 @media print{
   :root,[data-theme]{color-scheme:light;--paper:#fff;--ink:#111;--muted:#444;--line:#bbb;--panel:#fff;--border:#999;--thead:#e6ebf0;--reverse:#111;--group:#f0f3f6;--field:#222;--green:#e6f4e8;--red:#fbe9e9}
   body{font-family:system-ui,sans-serif;background:#fff}
-  .app-tools,.choose,.swap,.file-preview,.view-switch,.result-tools,.pager,.settings,.file-tabs,footer,#issues .preview-actions{display:none!important}
+  .app-tools,.choose,.swap,.file-preview,.controls,.result-tools,.pager,.file-tabs,footer,#issues .preview-actions{display:none!important}
   .file{border-style:solid}
   .table-frame,.text-result{overflow:visible;border-color:#bbb}
   tr,.text-line{break-inside:avoid}
@@ -212,14 +242,14 @@ button.danger{background:#a32d2d;border-color:#a32d2d;color:white;font-weight:65
         <summary>Export</summary>
         <div class="menu-panel" role="group" aria-label="Export">
           <p class="note" id="export-hint">Compare two files to export a report.</p>
-          <button class="export" type="button" data-export="print">Print or save as PDF</button>
-          <button class="export" type="button" data-export="docx">Word document <span>.docx</span></button>
-          <button class="export" type="button" data-export="md">Markdown <span>.md</span></button>
-          <button class="export" type="button" data-export="txt">Plain text <span>.txt</span></button>
-          <button class="export" type="button" data-export="csv">Differences as CSV <span>.csv</span></button>
+          <button class="export" type="button" data-export="print"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9V3h10v6M7 17H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2"/><path d="M7 14h10v7H7z"/></svg>Print or save as PDF <span>dialog</span></button>
+          <button class="export" type="button" data-export="docx"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5M8.5 12l1.2 5 1.3-4 1.3 4 1.2-5"/></svg>Word document <span>.docx</span></button>
+          <button class="export" type="button" data-export="md"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 15V9l3 3 3-3v6M17 9v6m-2-2 2 2 2-2"/></svg>Markdown <span>.md</span></button>
+          <button class="export" type="button" data-export="txt"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg>Plain text <span>.txt</span></button>
+          <button class="export" type="button" data-export="csv"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="1"/><path d="M3 10h18M3 15h18M9 4v16"/></svg>Differences as CSV <span>.csv</span></button>
           <hr>
-          <button class="export" id="save-review" type="button" data-export="review">Interactive review <span>.html</span></button>
-          <button class="export" id="save-full" type="button" data-export="full">Full comparison with both files <span>.html</span></button>
+          <button class="export" id="save-review" type="button" data-export="review"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5M10 13l-2 2 2 2M14 13l2 2-2 2"/></svg>Interactive review <span>.html</span></button>
+          <button class="export" id="save-full" type="button" data-export="full"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 7V4a1 1 0 0 1 1-1h7l4 4v10a1 1 0 0 1-1 1h-3"/><path d="M4 8a1 1 0 0 1 1-1h7l4 4v9a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z"/></svg>Full comparison with both files <span>.html</span></button>
         </div>
       </details>
       <button id="reset" type="button" title="Clear files, settings, and data stored by this app">Reset</button>
@@ -229,7 +259,7 @@ button.danger{background:#a32d2d;border-color:#a32d2d;color:white;font-weight:65
   <div class="files">
     <section class="file" aria-labelledby="title-0">
       <div class="source-line">
-        <div><h2 id="title-0">File 1 <span class="role">original</span></h2><p class="filename" id="name-0">Drop a file here</p><p id="extracted-0" class="note" hidden></p></div>
+        <div><h2 id="title-0">File 1 <span class="role">original</span></h2><p class="filename"><span id="name-0">Drop a file here</span><span class="meta" id="meta-0"></span></p><p id="extracted-0" class="note" hidden></p></div>
         <label class="choose">Choose file<input type="file" id="file-0" aria-label="Choose File 1"></label>
       </div>
       <label class="worksheet" id="sheet-label-0" hidden>Worksheet <select id="sheet-0" aria-label="File 1 worksheet"></select></label>
@@ -238,26 +268,21 @@ button.danger{background:#a32d2d;border-color:#a32d2d;color:white;font-weight:65
     <button class="swap" id="swap" type="button" aria-label="Swap File 1 and File 2" title="Swap File 1 and File 2">⇄</button>
     <section class="file" aria-labelledby="title-1">
       <div class="source-line">
-        <div><h2 id="title-1">File 2 <span class="role">revised</span></h2><p class="filename" id="name-1">Drop a file here</p><p id="extracted-1" class="note" hidden></p></div>
+        <div><h2 id="title-1">File 2 <span class="role">revised</span></h2><p class="filename"><span id="name-1">Drop a file here</span><span class="meta" id="meta-1"></span></p><p id="extracted-1" class="note" hidden></p></div>
         <label class="choose">Choose file<input type="file" id="file-1" aria-label="Choose File 2"></label>
       </div>
       <label class="worksheet" id="sheet-label-1" hidden>Worksheet <select id="sheet-1" aria-label="File 2 worksheet"></select></label>
       <details class="file-preview" id="preview-1" hidden></details>
     </section>
   </div>
-  <div class="bar file-tools">
-    <div>
-      <p id="status" class="status" role="status"></p>
-      <label class="note" id="mode-label" hidden>Compare as <select id="mode"><option value="table">Table</option><option value="text">Text</option></select></label>
-    </div>
-  </div>
+  <p id="status" class="status" role="status"></p>
 
   <section id="comparison" aria-labelledby="diff-title" hidden>
-    <div class="bar comparison-heading">
-      <div><h2 id="diff-title">Comparison</h2><p id="row-summary" class="note"></p></div>
+    <h2 id="diff-title" class="sr-only">Comparison</h2>
+    <div class="controls" id="controls">
       <div class="settings">
-      <details id="key-picker">
-        <summary id="match-label">Match rows by worksheet row</summary>
+      <details class="picker" id="key-picker">
+        <summary id="match-label">Match: row position</summary>
         <div class="key-panel">
           <p class="note">Choose columns that together identify a row in both tables.</p>
           <div id="keys" class="key-options"></div>
@@ -265,8 +290,8 @@ button.danger{background:#a32d2d;border-color:#a32d2d;color:white;font-weight:65
           <p id="key-error" role="status"></p>
         </div>
       </details>
-      <details id="field-picker" hidden>
-        <summary id="field-label">Compared fields</summary>
+      <details class="picker" id="field-picker" hidden>
+        <summary id="field-label">Fields</summary>
         <div class="key-panel">
           <label class="option-search">Find a field <input id="field-search" type="search" autocomplete="off"></label>
           <div class="key-actions"><button id="select-fields" type="button">Select all</button><button id="clear-fields" type="button">Clear</button></div>
@@ -276,21 +301,32 @@ button.danger{background:#a32d2d;border-color:#a32d2d;color:white;font-weight:65
           <p id="field-error" role="status"></p>
         </div>
       </details>
+      <label class="mode-label" id="mode-label" hidden>Compare as <select id="mode"><option value="table">Table</option><option value="text">Text</option></select></label>
+      </div>
+      <div class="view-switch" id="view-switch" role="group" aria-label="Results view" hidden>
+        <button id="view-differences" type="button" aria-pressed="true">Differences <span class="count" id="diff-count"></span></button>
+        <button id="view-all" type="button" aria-pressed="false">All rows</button>
+        <button id="view-files" type="button" aria-pressed="false">Side by side</button>
       </div>
     </div>
-    <div class="stats" id="filters" role="group" aria-label="Filter differences"></div>
-    <div class="stats" id="agreement" role="group" aria-label="Filter paired rows by agreement"></div>
+    <div class="subbar">
+      <div class="stats" id="filters" role="group" aria-label="Filter differences"></div>
+      <div class="stats" id="agreement" role="group" aria-label="Filter paired rows by agreement"></div>
+      <p id="row-summary" class="note"></p>
+      <div class="result-tools" id="result-tools" hidden>
+        <div class="diff-tools" id="text-layout" role="group" aria-label="Text diff layout" hidden>
+          <button id="text-split" type="button" aria-pressed="true">Split</button>
+          <button id="text-unified" type="button" aria-pressed="false">Unified</button>
+        </div>
+        <button class="plank-button" id="open-differences" type="button">Open in Plank</button>
+      </div>
+    </div>
     <div id="schema"></div>
     <details id="issues" hidden>
       <summary id="issue-summary"></summary>
       <div class="preview-actions"><button class="plank-button" id="open-issues" type="button">Open key issues in Plank</button></div>
       <div id="issue-rows"></div>
     </details>
-    <div class="view-switch diff-tools" id="view-switch" role="group" aria-label="Results view" hidden>
-      <button id="view-differences" type="button" aria-pressed="true">Differences</button>
-      <button id="view-all" type="button" aria-pressed="false">All rows</button>
-      <button id="view-files" type="button" aria-pressed="false">Files side by side</button>
-    </div>
     <div class="file-view" id="file-view" hidden>
       <div class="diff-tools file-tabs" role="group" aria-label="Choose a file">
         <button id="view-file-0" type="button" aria-pressed="true">File 1</button>
@@ -304,13 +340,6 @@ button.danger{background:#a32d2d;border-color:#a32d2d;color:white;font-weight:65
           <h3 id="pane-label-1">File 2</h3><p id="pane-status-1" class="pane-status" role="status" hidden></p><div id="pane-mount-1" class="pane-mount"></div>
         </section>
       </div>
-    </div>
-    <div class="result-tools" id="result-tools" hidden>
-      <div class="diff-tools" id="text-layout" role="group" aria-label="Text diff layout" hidden>
-        <button id="text-split" type="button" aria-pressed="true">Side by side</button>
-        <button id="text-unified" type="button" aria-pressed="false">Unified</button>
-      </div>
-      <button class="plank-button" id="open-differences" type="button">Open differences in Plank</button>
     </div>
     <div id="text-result" class="text-result" hidden></div>
     <p id="empty-result" class="empty-result" hidden></p>
