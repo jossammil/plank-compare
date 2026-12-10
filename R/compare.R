@@ -207,8 +207,11 @@ plank_compare <- function(original, revised, by = NULL, file = NULL,
 
 summary.plank_comparison <- function(object, ...) {
   observations <- object$result
-  if (object$mode == "text") return(c(added = observations$added, removed = observations$removed))
-  c(unlist(observations$counts), key_issues = length(observations$issues),
+  if (object$mode == "text") {
+    return(c(similarity = observations$similarity, added = observations$added, removed = observations$removed))
+  }
+  score <- observations$similarity$score
+  c(similarity = if (is.null(score)) NA_integer_ else score, unlist(observations$counts), key_issues = length(observations$issues),
     column_types = length(observations$columns$types), paired = observations$paired,
     different = observations$different, unlist(observations$agreements))
 }

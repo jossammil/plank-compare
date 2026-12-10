@@ -1,0 +1,24 @@
+id,character,franchise,debut,species,color,plush_price,stock,on_display
+1,Huggy Wuggy,Poppy Playtime,Chapter 1 (2021),Monster,Blue,24.99,12,yes
+2,Kissy Missy,Poppy Playtime,Chapter 1 (2021),Monster,Pink,24.99,8,yes
+3,Poppy,Poppy Playtime,Chapter 1 (2021),Doll,Red,19.99,15,yes
+4,Mommy Longlegs,Poppy Playtime,Chapter 2 (2022),Spider,Pink,29.99,2,yes
+5,PJ Pug-a-Pillar,Poppy Playtime,Chapter 2 (2022),Pug,Green,17.99,10,no
+6,Bunzo Bunny,Poppy Playtime,Chapter 2 (2022),Rabbit,Yellow,17.99,9,no
+7,Boxy Boo,Poppy Playtime,Project: Playtime (2022),Jack-in-the-box,Red,24.99,4,yes
+8,CatNap,Poppy Playtime,Chapter 3 (2024),Cat,Purple,26.99,11,yes
+9,DogDay,Poppy Playtime,Chapter 3 (2024),Dog,Orange,26.99,7,yes
+10,Miss Delight,Poppy Playtime,Chapter 3 (2024),Doll,Green,21.99,3,yes
+20,Doey the Doughman,Poppy Playtime,Chapter 4 (2025),Dough monster,Tan,25.99,12,yes
+11,Freddy Fazbear,Five Nights at Freddy's,FNAF (2014),Bear,Brown,24.99,20,yes
+12,Bonnie,Five Nights at Freddy's,FNAF (2014),Rabbit,Blue,22.99,14,yes
+13,Chica,Five Nights at Freddy's,FNAF (2014),Chicken,Yellow,22.99,13,yes
+14,Foxy,Five Nights at Freddy's,FNAF (2014),Fox,Red,22.99,0,no
+15,Golden Freddy,Five Nights at Freddy's,FNAF (2014),Bear,Gold,39.99,2,no
+16,Mangle,Five Nights at Freddy's,FNAF 2 (2014),Fox,White,22.99,5,no
+18,The Puppet,Five Nights at Freddy's,FNAF 2 (2014),Puppet,Black,27.99,4,yes
+19,Springtrap,Five Nights at Freddy's,FNAF 3 (2015),Rabbit,Olive,29.99,6,yes
+21,Glamrock Freddy,Five Nights at Freddy's,Security Breach (2021),Bear,Brown,29.99,16,yes
+22,Montgomery Gator,Five Nights at Freddy's,Security Breach (2021),Alligator,Green,29.99,6,yes
+23,Roxanne Wolf,Five Nights at Freddy's,Security Breach (2021),Wolf,Gray,29.99,8,yes
+24,Circus Baby,Five Nights at Freddy's,Sister Location (2016),Clown,Red,27.99,5,no

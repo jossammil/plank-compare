@@ -26,7 +26,9 @@ export function buildReport({ kind, labels, keys = [], result, created }) {
   const report = { title: 'Plank Compare report', created, kind, files, settings: [], summary: [], notes: [] };
   if (kind === 'text') {
     report.settings.push(['Compared as', 'Text']);
-    report.summary.push(['Lines added', result.added], ['Lines removed', result.removed]);
+    report.summary.push(
+      ...(result.similarity != null ? [['Similarity (%)', result.similarity], ['Lines unchanged', result.unchanged]] : []),
+      ['Lines added', result.added], ['Lines removed', result.removed]);
     report.lines = [];
     for (const group of result.groups) {
       if (group.skipped) report.lines.push({ type: 'skip', text: plural(group.skipped, 'unchanged line') });
@@ -44,6 +46,8 @@ export function buildReport({ kind, labels, keys = [], result, created }) {
   );
   if (result.textSimilarity) report.settings.push(['Text similarity', 'Jaro–Winkler shown for short text changes']);
   report.summary.push(
+    ...(result.similarity?.score != null ? [['Similarity (%)', result.similarity.score]] : []),
+    ...(result.similarity?.near != null ? [['Similarity counting close text matches (%)', result.similarity.near]] : []),
     ['Rows in File 1', result.rowCounts[0]], ['Rows in File 2', result.rowCounts[1]],
     ...(result.paired != null ? [['Paired rows', result.paired]] : []),
     ['Total rows different', result.different ?? counts.changed + counts.added + counts.removed],

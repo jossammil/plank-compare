@@ -2,27 +2,27 @@
 
 Compare an original file against a revised file, in your browser, with nothing uploaded.
 
-![Plank Compare ready for two files, with the Local only badge, Export and Reset in the header](docs/screenshot.png)
+![Plank Compare ready for two files, with the local badge and the Export, Reset and theme icons in the header](docs/screenshot.png)
 
 ## Privacy
 
 Plank Compare is one HTML page that reads your files inside the browser tab. It has no server and no upload feature. The page's security policy allows one outside connection: the [webR](https://docs.r-wasm.org/webr/latest/) runtime, which is downloaded only when you open an `.rds` file.
 
-The **Local only** badge in the header shows what the page has contacted and stored since it loaded. It can also save the app as one HTML file for offline use, or block every connection until the page reloads. The badge is experimental: it's offered in good faith but may not catch everything, so your browser's developer tools (the Network tab) remain the full record. A standalone copy of the app is also on the [Releases page](https://github.com/jossammil/plank-compare/releases).
+The **local** badge (a shield) in the header shows what the page has contacted and stored since it loaded. It can also save the app as one HTML file for offline use, or block every connection until the page reloads. The badge is experimental: it's offered in good faith but may not catch everything, so your browser's developer tools (the Network tab) remain the full record. A standalone copy of the app is also on the [Releases page](https://github.com/jossammil/plank-compare/releases).
 
-**Reset** clears the open files, comparison settings, and everything the app stored in your browser (today, only your theme choice), then shows a blank page. Files you exported aren't affected.
+**Reset** (the circular arrow) clears the open files, comparison settings, and everything the app stored in your browser (your theme and display choices), then shows a blank page. Files you exported aren't affected.
 
 ## Using it
 
-Open [Plank Compare](https://jossammil.github.io/plank-compare/), then choose or drop a file in **File 1** and **File 2**. Each file opens a small preview so you can check the column names and values before choosing keys. **Open in Plank** shows the selected worksheet, complete table, or full text in Plank’s viewer. You can also open the differences or key issues there.
+Open [Plank Compare](https://jossammil.github.io/plank-compare/), then choose or drop a file in **File 1** and **File 2**. Each file opens a small preview so you can check the column names and values before choosing keys. **Open in Plank** shows the selected worksheet, complete table, or full text in Plank’s viewer. You can also open the differences (the arrow icon beside the view tabs) or key issues there.
 
 For tables, choose a shared key or combination of key columns when row order differs. Use **Compared fields** to select the fields that matter for this comparison. All non-key fields start selected, including fields present in only one file. The schema summary shows column changes independently of that selection.
 
 - **Differences** shows changed values, type-only differences, and rows present in only one file.
-- **All rows** includes unchanged rows and key issues. Use the agreement counts to jump to the paired rows in each category.
-- **Files side by side** opens the complete selected inputs in two independent Plank viewers. Narrow screens show one file at a time.
+- **All rows** includes unchanged rows and key issues.
+- **Side by side** opens the complete selected inputs in two independent Plank viewers. Narrow screens show one file at a time.
 
-**Total rows different** counts one row per changed pair, plus all rows present in only one file. Type-only differences and key issues have their own counts. A paired row's agreement score divides matching values by selected fields populated on at least one side. The optional Jaro–Winkler hint describes short text differences and leaves the row counts and pairing unchanged. [String distance reference](https://journal.r-project.org/articles/RJ-2014-011/)
+Below the tabs, a **similarity score** gives the share of compared values that match, counting rows present in only one file as fully different. A bar and legend break the rows down into matching, partly changed, completely different, only in File 1, and only in File 2; click a legend entry to show just those rows, and click it again to clear the filter. Type-only differences and key issues have their own counts. For text, the score is the share of unchanged lines: twice the unchanged lines divided by all lines in both files. The count on the **Differences** tab is one row per changed pair, plus all rows present in only one file. The percent button beside the view tabs hides or shows the score, the bar, and the per-row match counts; the legend stays, because it holds the filters. For tables, two more buttons there show each row's key, status, and position either in a column beside its fields or as a subheader above them. On phones, rows always use subheaders. The app remembers these choices in your browser. A paired row's agreement score divides matching values by selected fields populated on at least one side. The optional Jaro–Winkler hint describes short text differences and leaves the row counts and pairing unchanged. With it on, a second score also gives partial credit to text values that are at least 85% alike, such as typos. [String distance reference](https://journal.r-project.org/articles/RJ-2014-011/)
 
 | Mode | Inputs |
 | --- | --- |
@@ -43,7 +43,16 @@ Word and PDF text readers are bundled and load only when needed.
 - **Interactive review (.html)** includes keys, selected fields, counts, and changed values or lines with context.
 - **Full comparison with both files (.html)** includes both selected worksheets, tables, or extracted texts so the recipient can inspect the complete inputs and change comparison settings.
 
-A saved HTML file includes the data shown in the review or the full comparison, and opens offline by double-clicking. The sun and moon button switches between Daylight and the amber-on-black Field Terminal theme.
+A saved HTML file includes the data shown in the review or the full comparison, and opens offline by double-clicking. The moon and sun button switches between Daylight and the amber-on-black Field Terminal theme.
+
+### Try the examples
+
+[docs/examples](docs/examples) has two pairs of files to try:
+
+- **[plush_inventory_march.csv](docs/examples/plush_inventory_march.csv) and [plush_inventory_april.csv](docs/examples/plush_inventory_april.csv)**: a toy shop's stock list. The app matches rows by `id` and shows partly changed rows, a reused ID (completely different), rows only in one file, and a misspelled name that the Jaro–Winkler option counts as a close match.
+- **[closing_checklist_v1.txt](docs/examples/closing_checklist_v1.txt) and [closing_checklist_v2.txt](docs/examples/closing_checklist_v2.txt)**: a short text file with edited, removed, and added lines.
+
+These are fan-made, fictional samples. The shop, prices, stock counts, and checklist are invented. Character names from Poppy Playtime and Five Nights at Freddy's belong to their owners, and this project isn't affiliated with either game.
 
 ## From R
 
@@ -65,7 +74,7 @@ comparison <- plank_compare(
 summary(comparison)
 ```
 
-Use `scope = "full"` to include both inputs. The same function accepts data frames directly. A row key is suggested when the inputs have a recognized unique ID. Otherwise specify the shared keys or use `by = character()` to match by position. Optional readers are `readxl` for Excel, `officer` for Word, `pdftools` for PDF, and either `arrow` or `nanoparquet` for Parquet. The R Excel reader compares stored cell values; the browser reader also shows saved formula text. Details such as fonts and cell colors are outside the comparison.
+`summary()` returns the similarity score (percent) and the row counts. Use `scope = "full"` to include both inputs. The same function accepts data frames directly. A row key is suggested when the inputs have a recognized unique ID. Otherwise specify the shared keys or use `by = character()` to match by position. Optional readers are `readxl` for Excel, `officer` for Word, `pdftools` for PDF, and either `arrow` or `nanoparquet` for Parquet. The R Excel reader compares stored cell values; the browser reader also shows saved formula text. Details such as fonts and cell colors are outside the comparison.
 
 From a shell or another tool that can call R:
 

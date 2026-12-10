@@ -33,7 +33,7 @@ two <- file.path(folder, "new.log")
 writeLines(c("header", "Before"), one)
 writeLines(c("header", "After"), two)
 text <- plank_compare(one, two, open = FALSE)
-stopifnot(identical(unname(summary(text)), c(1L, 1L)))
+stopifnot(identical(unname(summary(text)), c(50L, 1L, 1L)))
 
 single <- data.frame(id = "001", value = 1L)
 revised <- data.frame(id = "001", value = 1)
@@ -49,10 +49,12 @@ scoped <- plank_compare(
   by = "id", fields = c("name", "status"), text_similarity = TRUE, open = FALSE
 )
 stopifnot(summary(scoped)[["partial"]] == 1L, summary(scoped)[["different"]] == 1L)
+stopifnot(summary(scoped)[["similarity"]] == 50L, scoped$result$similarity$near == 98L)
 stopifnot(scoped$result$entries[[1L]]$fields[[1L]][[5L]] == 96L)
 stopifnot(identical(unlist(scoped$result$fields), c("name", "status")))
 headers_only <- plank_compare(single, revised, by = "id", fields = character(), open = FALSE)
 stopifnot(summary(headers_only)[["unscored"]] == 1L, summary(headers_only)[["different"]] == 0L)
+stopifnot(is.na(summary(headers_only)[["similarity"]]))
 
 if (requireNamespace("officer", quietly = TRUE)) {
   word <- file.path(folder, "report.docx")
@@ -62,7 +64,7 @@ if (requireNamespace("officer", quietly = TRUE)) {
   text_file <- file.path(folder, "report.txt")
   writeLines(c("Report", "", "Status pending"), text_file)
   compared <- plank_compare(text_file, word, open = FALSE)
-  stopifnot(identical(unname(summary(compared)), c(1L, 1L)))
+  stopifnot(identical(unname(summary(compared)[c("added", "removed")]), c(1L, 1L)))
 }
 if (requireNamespace("pdftools", quietly = TRUE)) {
   pdf <- file.path(folder, "report.pdf")
@@ -75,6 +77,6 @@ if (requireNamespace("pdftools", quietly = TRUE)) {
   writeLines("Status pending", text_file)
   review <- file.path(folder, "pdf-review.html")
   compared <- plank_compare(text_file, pdf, file = review, open = FALSE)
-  stopifnot(identical(unname(summary(compared)), c(1L, 1L)))
+  stopifnot(identical(unname(summary(compared)[c("added", "removed")]), c(1L, 1L)))
   stopifnot(any(grepl('"missingPages":[2]', readLines(review), fixed = TRUE)))
 }

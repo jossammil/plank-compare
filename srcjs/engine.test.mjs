@@ -86,7 +86,18 @@ test('counts row agreement separately from availability and type-only changes', 
   assert.equal(report.entries.find(row => row.key === 'partial').fields[0][4], 96);
   assert.deepEqual(report.entries.find(row => row.key === 'partial').agreement, { matches: 1, compared: 2, category: 'partial' });
   assert.equal(report.entries.find(row => row.key === 'type').fields[0][3], 'type');
-  assert.equal(compare([left, right], ['id']).rows, undefined);
+  assert.equal(compare([left, right], ['id']).rows, undefined);  // 9 compared values: 7 on paired rows (4 agree) plus one on each one-sided row.
+  // Close text matches add Martha/Marhta's 96% Jaro–Winkler credit.
+  assert.deepEqual(report.similarity, { score: 44, values: 9, matching: 4, near: 55 });
+  assert.equal(compare([left, right], ['id'], { fields: ['name','status'] }).similarity.near, undefined);
+});
+
+test('scores text similarity as the share of unchanged lines', () => {
+  assert.equal(compareText('a\nb\nc\nd', 'a\nB\nc\nd').similarity, 75);
+  assert.equal(compareText('a\nb\n', 'a\nb\n').similarity, 100);
+  assert.equal(compareText('', '').similarity, 100);
+  assert.equal(compareText('a', 'b').similarity, 0);
+  assert.equal(compareText('a\nb\nc\nd', 'a\nB\nc\nd').unchanged, 3);
 });
 
 test('field selection can compare key coverage with no payload fields', () => {

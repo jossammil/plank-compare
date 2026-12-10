@@ -13,6 +13,8 @@ const report = buildReport({ kind: 'table', labels, keys: ['id'], result, create
 test('table report summarizes counts, settings, and every change', () => {
   assert.deepEqual(report.settings[1], ['Match rows by', 'id']);
   assert.deepEqual(report.summary.find(([label]) => label === 'Total rows different'), ['Total rows different', 3]);
+  // Paired rows give 4 values (2 match); each one-sided row adds 2 non-matching values.
+  assert.deepEqual(report.summary[0], ['Similarity (%)', 25]);
   assert.deepEqual(report.changes.map(change => change.heading), ['Changed · 001', 'Removed · 003', 'Added · 004']);
   assert.deepEqual(report.changes[0].fields[0], { name: 'status', before: 'Pending (Text)', after: 'Reviewed (Text)', note: '' });
 });
@@ -52,6 +54,7 @@ test('Word export is a zip with an escaped document', () => {
 test('text report keeps line order and skipped context', () => {
   const textResult = compareText('a\nb\nc\nd\ne\nf\ng\nh\ni', 'a\nb\nc\nd\ne\nf\ng\nh\nI');
   const textReport = buildReport({ kind: 'text', labels: [{ name: 'a.txt' }, { name: 'b.txt' }], result: textResult, created: 'today' });
+  assert.deepEqual(textReport.summary.slice(0, 2), [['Similarity (%)', 89], ['Lines unchanged', 8]]);
   const markdown = toMarkdown(textReport);
   assert.match(markdown, /```diff\n@@ 5 unchanged lines @@\n {2}f\n {2}g\n {2}h\n- i\n\+ I\n```/);
   assert.match(toCsv({ kind: 'text', result: textResult }), /Removed,9,,i\r\nAdded,,9,I\r\n/);

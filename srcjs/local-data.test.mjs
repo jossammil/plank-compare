@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { THEME_KEY, clearStoredData, storedItems } from './local-data.js';
+import { ROW_LAYOUT_KEY, SIMILARITY_KEY, THEME_KEY, clearStoredData, storedItems } from './local-data.js';
 
 function fakeStore(entries) {
   const data = new Map(Object.entries(entries));
@@ -25,4 +25,11 @@ test('blocked storage does not stop a reset', () => {
   const blocked = { get length() { throw new Error('blocked'); } };
   assert.deepEqual(storedItems([blocked]), []);
   assert.doesNotThrow(() => clearStoredData([blocked]));
+});
+
+test('display preferences are listed by name and cleared with the rest', () => {
+  const local = fakeStore({ [ROW_LAYOUT_KEY]: 'headers', [SIMILARITY_KEY]: 'off' });
+  assert.deepEqual(storedItems([local]), ['Row details layout', 'Similarity display']);
+  clearStoredData([local]);
+  assert.deepEqual(storedItems([local]), []);
 });

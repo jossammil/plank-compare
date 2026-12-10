@@ -189,6 +189,8 @@ export function allRowEntries(tables, fields, rows, textSimilarity = false) {
   });
 }
 
+const CLOSE_MATCH = 85;
+
 export function compare(tables, keys = [], { fields = null, textSimilarity = false, includeRows = false } = {}) {
   const [original, revised] = tables;
   const columns = compareColumns(original, revised);
@@ -211,6 +213,7 @@ export function compare(tables, keys = [], { fields = null, textSimilarity = fal
   const counts = { changed: 0, added: 0, removed: 0, type: 0, same: 0 };
   const agreements = { exact: 0, partial: 0, none: 0, unscored: 0 };
   const entries = [];
+  let values = 0, matching = 0, close = 0;
   for (const row of pairs) {
     const paired = row.status === 'same';
     let compared = 0, matches = 0;
@@ -226,9 +229,13 @@ export function compare(tables, keys = [], { fields = null, textSimilarity = fal
         const score = paired && textSimilarity && reason === 'value' ?
           shortTextSimilarity(decode(before), decode(after)) : null;
         cells.push(score === null ? [name, before, after, reason] : [name, before, after, reason, score]);
+        // Only near-identical text (typos, small edits) earns partial credit.
+        if (score >= CLOSE_MATCH) close += score / 100;
       }
     });
+    values += paired ? compared : cells.length;
     if (paired) {
+      matching += matches;
       const category = compared === 0 ? 'unscored' : matches === compared ? 'exact' : matches ? 'partial' : 'none';
       row.agreement = { matches, compared, category };
       agreements[category]++;
@@ -242,8 +249,11 @@ export function compare(tables, keys = [], { fields = null, textSimilarity = fal
     status: 'issue', key: issue.key || 'Row ' + issue.number, issue: issue.reason,
     indices: issue.side ? [null, issue.ordinal] : [issue.ordinal, null],
   }))) : undefined;
+  const percent = share => values ? Math.round(100 * share / values) : null;
+  const similarity = { score: percent(matching), values, matching };
+  if (textSimilarity) similarity.near = percent(matching + close);
   return {
-    keys, fields: chosen, textSimilarity, columns, entries, counts, agreements,
+    keys, fields: chosen, textSimilarity, columns, entries, counts, agreements, similarity,
     paired: counts.same + counts.changed + counts.type,
     different: counts.changed + counts.added + counts.removed,
     issues: issues.map(({ ordinal, ...issue }) => issue),
@@ -268,5 +278,9 @@ export function compareText(original, revised, { documents = false } = {}) {
     cursor = end + 1;
     return { skipped, lines: diff.lines.slice(start, cursor) };
   });
-  return { added: diff.added, removed: diff.removed, groups, trailing: diff.lines.length - cursor };
+  // Line-match ratio (as in Python's difflib): twice the unchanged lines over all lines in both files.
+  const unchanged = diff.lines.length - diff.added - diff.removed;
+  const total = 2 * unchanged + diff.added + diff.removed;
+  const similarity = total ? Math.round(100 * 2 * unchanged / total) : 100;
+  return { added: diff.added, removed: diff.removed, unchanged, similarity, groups, trailing: diff.lines.length - cursor };
 }

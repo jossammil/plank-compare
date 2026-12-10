@@ -2,12 +2,13 @@
 // page has contacted and stored. Self-contained so other local apps can reuse it.
 const style = `
 .local-menu{position:relative}
-.local-menu>summary{list-style:none;height:38px;display:flex;align-items:center;gap:7px;padding:0 11px;border-radius:7px;cursor:pointer;
-  border:1px solid var(--local-ok-line);background:var(--local-ok-bg);color:var(--local-ok-ink);font-size:14px;white-space:nowrap}
+.local-menu>summary{list-style:none;height:var(--tool-h,28px);display:flex;align-items:center;gap:5px;padding:0 7px;border-radius:6px;cursor:pointer;
+  border:1px solid transparent;color:var(--local-ok-ink);font-size:13px;white-space:nowrap}
+.local-menu>summary:hover,.local-menu[open]>summary{border-color:var(--local-ok-line)}
 .local-menu>summary::-webkit-details-marker{display:none}
-.local-menu .local-icon{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.local-menu .local-icon{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .local-menu[data-state="online"]>summary{border-color:var(--local-warn-line);background:var(--local-warn-bg);color:var(--local-warn-ink)}
-.local-menu .local-beta{font-size:11px;padding:0 5px;border:1px solid currentColor;border-radius:4px;opacity:.85}
+.local-panel h2 .local-beta{font-size:11px;font-weight:400;color:var(--muted,#555);margin-left:6px}
 .local-panel{position:absolute;right:0;top:calc(100% + 6px);z-index:6;width:min(380px,calc(100vw - 24px));padding:12px 14px;display:grid;gap:9px;
   background:var(--panel,#fff);color:var(--ink,#111);border:1px solid var(--border,#999);border-radius:9px;box-shadow:0 8px 24px #0000001f;font-size:14px;line-height:1.45}
 .local-panel h2{font-size:15px;margin:0}
@@ -82,8 +83,8 @@ export function mountLocalBadge(container, options) {
   let locked = false;
   const menu = element('details', null, { class: 'local-menu', 'data-state': 'local' });
   const summary = element('summary');
-  const label = element('span', 'Local only');
-  summary.append(shieldIcon(), label, element('span', 'beta', { class: 'local-beta' }));
+  const label = element('span', 'local');
+  summary.append(shieldIcon(), label);
   const panel = element('div', null, { class: 'local-panel', role: 'group', 'aria-label': 'What this page contacts and stores' });
   menu.append(summary, panel);
   container.prepend(menu);
@@ -110,8 +111,10 @@ export function mountLocalBadge(container, options) {
     const total = [...requests.values()].reduce((sum, count) => sum + count, 0);
     const online = total > 0;
     menu.dataset.state = online ? 'online' : 'local';
-    label.textContent = locked ? 'Network blocked' : online ? 'Used network' : 'Local only';
-    summary.setAttribute('aria-label', `${label.textContent}, beta. Show what this page contacts and stores.`);
+    const status = locked ? 'Network blocked' : online ? 'Used network' : 'Local only';
+    label.textContent = locked ? 'blocked' : online ? 'network' : 'local';
+    summary.setAttribute('aria-label', `${status}, beta. Show what this page contacts and stores.`);
+    summary.title = `${status} (beta)`;
 
     const checks = element('ul', null, { class: 'local-checks' });
     checks.append(check('Files you open are read inside this browser tab. This page has no upload feature.'));
@@ -148,7 +151,9 @@ export function mountLocalBadge(container, options) {
       lock.onclick = () => lockNetwork();
       actions.append(lock);
     }
-    panel.replaceChildren(element('h2', label.textContent), note, checks, actions, saveNote);
+    const heading = element('h2', status);
+    heading.append(element('span', 'beta', { class: 'local-beta' }));
+    panel.replaceChildren(heading, note, checks, actions, saveNote);
   }
 
   function lockNetwork() {
