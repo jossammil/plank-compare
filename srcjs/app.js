@@ -41,6 +41,11 @@ let showSimilarity = readPreference(SIMILARITY_KEY) !== 'off';
 let rowColumn = false;
 let result;
 let input;
+// The GitHub Pages build carries two example files (build.mjs); other builds don't.
+const demoFiles = (() => {
+  try { return JSON.parse($('demo-files').textContent || 'null'); } catch { return null; }
+})();
+shell.querySelector('#demo-files')?.replaceChildren();
 
 function readPreference(key) {
   try { return themeStorage?.getItem(key) ?? null; } catch { return null; }
@@ -75,8 +80,7 @@ $('theme').onclick = () => {
   const theme = darkTheme() ? 'light' : 'terminal';
   applyTheme(theme);
   try { themeStorage?.setItem(THEME_KEY, theme); } catch { /* optional preference */ }
-  fileViewInput = undefined;
-  if (view === 'files' && input && !$('comparison').hidden) paintFileView();
+  filePanes.forEach(pane => pane.setTheme(theme === 'terminal'));
 };
 
 function fromPayload(label, data) {
@@ -102,6 +106,12 @@ function putSource(side, keepPreviewOpen = false) {
   $('file-' + side).closest('label').hidden = locked;
   $('swap').hidden = locked;
   paintPreview(side, keepPreviewOpen);
+  paintDemo();
+}
+
+function paintDemo() {
+  $('demo').hidden = !demoFiles?.length || Boolean(embedded) ||
+    sources.some(Boolean) || reading.some(Boolean) || errors.some(Boolean);
 }
 
 function extractionNote(document) {
@@ -673,6 +683,7 @@ async function load(side, file) {
     /\.(pdf|docx)$/i.test(file.name) ? 'Extracting document text…' : 'Reading file…';
   empty(loading);
   reading[side] = true;
+  paintDemo();
   try {
     if (badge.locked() && /\.rds$/i.test(file.name)) {
       throw new Error('Network is blocked for this tab, so the browser R runtime can\'t load. Reload the page to read RDS files.');
@@ -772,6 +783,10 @@ function exportAs(format) {
   else if (format === 'txt') download(name + '.txt', toText(report), 'text/plain;charset=utf-8');
   else if (format === 'csv') download('plank-differences-' + created.slice(0, 10) + '.csv', toCsv({ kind, result }), 'text/csv;charset=utf-8');
 }
+
+$('demo-load').onclick = () => {
+  demoFiles.forEach((file, side) => load(side, new File([file.text], file.name, { type: 'text/csv' })));
+};
 
 for (const side of [0, 1]) {
   $('file-' + side).onchange = event => {

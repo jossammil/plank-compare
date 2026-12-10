@@ -1,4 +1,3 @@
-import { parquetWriteBuffer } from 'hyparquet-writer';
 import { decode, encode } from './engine.js';
 
 export const asText = value => value == null ? '' :
@@ -62,30 +61,26 @@ export function issueTable(issues) {
   };
 }
 
-function previewColumn(values, name) {
+// The type a column keeps in Plank: true/false and numbers stay typed, and
+// anything else is text, so leading zeroes, literal NA values and 64-bit
+// identifiers stay as they were written.
+function previewType(values) {
   const present = values.filter(value => value !== null);
-  const opts = { name, repetition_type: 'OPTIONAL' };
-  if (present.length && present.every(value => typeof value === 'boolean')) {
-    return { field: { ...opts, type: 'BOOLEAN' }, data: values };
-  }
+  if (present.length && present.every(value => typeof value === 'boolean')) return 'boolean';
   if (present.length && present.every(Number.isFinite)) {
-    const integer = present.every(value => Number.isInteger(value) && value >= -2147483648 && value <= 2147483647);
-    return { field: { ...opts, type: integer ? 'INT32' : 'DOUBLE' }, data: values };
+    return present.every(Number.isSafeInteger) ? 'integer' : 'number';
   }
-  // Keep leading zeroes, literal NA values, and 64-bit identifiers intact.
-  return {
-    field: { ...opts, type: 'BYTE_ARRAY', converted_type: 'UTF8' },
-    data: values.map(value => value === null ? null : asText(value)),
-  };
+  return 'text';
 }
 
-export function previewParquet(table) {
-  const columns = table.columns.map((name, index) =>
-    previewColumn(table.rows.map(row => previewValue(row[index])), name)
-  );
-  return parquetWriteBuffer({
-    schema: [{ name: 'root', num_children: columns.length }, ...columns.map(column => column.field)],
-    columnData: columns.map(column => ({ name: column.field.name, data: column.data })),
-    statistics: false,
+// A table for Plank's openTable(): plain values in rows, with a type per column.
+export function previewTable(table) {
+  const values = table.columns.map((_, index) => table.rows.map(row => previewValue(row[index]) ?? null));
+  const types = {};
+  const columns = table.columns.map((name, index) => {
+    types[name] = previewType(values[index]);
+    if (types[name] === 'text') values[index] = values[index].map(value => value === null ? null : asText(value));
+    return name;
   });
+  return { columns, rows: table.rows.map((_, row) => values.map(column => column[row])), types };
 }

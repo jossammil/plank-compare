@@ -1,5 +1,6 @@
 import { gunzipSync, strFromU8 } from 'fflate';
-import { previewParquet } from './preview-data.js';
+import { previewTable } from './preview-data.js';
+import { STORAGE_PREFIX } from './local-data.js';
 
 function loadViewer() {
   if (window.Plank?.mount) return;
@@ -14,33 +15,22 @@ function loadViewer() {
   script.remove();
 }
 
-// Plank saves its own look and minimal-view choices, and saved ones win over the
-// options passed to mount. Clear them so the viewer always opens in the plain
-// light or dark theme that matches this page.
-const LOOK_KEYS = ['theme', 'accent', 'ink', 'font', 'mono', 'size', 'density', 'controls', 'decor', 'shape', 'uifont', 'contrast', 'minimal'];
-function plankStore(action) {
-  try { action(localStorage); } catch { /* storage is blocked for some local files */ }
-}
-const clearSavedLook = () => plankStore(store => LOOK_KEYS.forEach(key => store.removeItem('plank.' + key)));
-// Plank's tabbed shell does not pass a minimal option on to the table, but it
-// reads the saved choice. Set it only while tables are built (both file panes
-// can open at once), then remove it.
-let building = 0;
-async function buildMinimal(build) {
-  if (building++ === 0) clearSavedLook();
-  plankStore(store => store.setItem('plank.minimal', '1'));
-  try {
-    return await build();
-  } finally {
-    if (--building === 0) clearSavedLook();
-  }
-}
+const plankTheme = dark => dark ? 'dark' : 'classic';
+
+// Plank's embedding API (apiVersion 1). The viewer always opens in the plain
+// light or dark theme that matches this page, showing just the table.
+// remember: false keeps Plank's choices in memory, so nothing it does is saved
+// in the browser; the prefix keeps any key under this app's own name.
+const EMBED = { storagePrefix: STORAGE_PREFIX + 'viewer.', remember: false, allowOpen: false };
 
 export function createPlankPane(mount, status) {
   let request = 0;
+  let viewer = null;
+  let theme = 'classic';
   function reset() {
     request++;
-    mount.pqshell?.destroy();
+    viewer?.destroy();
+    viewer = null;
     mount.replaceChildren();
     status.hidden = true;
   }
@@ -59,27 +49,24 @@ export function createPlankPane(mount, status) {
     if (request !== current) return;
     try {
       loadViewer();
-      const file = new File([previewParquet(table)], name, { type: 'application/vnd.apache.parquet' });
-      const viewer = await buildMinimal(async () => {
-        window.Plank.mount(mount, { title: name, theme: dark ? 'dark' : 'light' });
-        await mount.pqshell.openFiles([file]);
-        return mount.pqshell;
-      });
-      if (request !== current) {
-        viewer.destroy();
-        return;
-      }
-      if (viewer.active < 0) throw new Error('The selected preview could not be opened.');
+      theme = plankTheme(dark);
+      const opened = window.Plank.mount(mount, { title: name, theme, minimal: true }, EMBED);
+      viewer = opened;
+      const { columns, rows, types } = previewTable(table);
+      await opened.openTable({ columns, rows, types }, { name, closable: false });
+      if (request !== current) return;
+      if (opened.active < 0) throw new Error('The selected preview could not be opened.');
       status.hidden = true;
     } catch (error) {
       if (request === current) status.textContent = error.message;
     }
   }
-  function refresh() {
-    clearSavedLook();
-    mount.plank?.refreshLook?.();
+  // Match the page theme, and redraw a pane that was hidden while it opened.
+  function setTheme(dark) {
+    theme = plankTheme(dark);
+    viewer?.setTheme(theme);
   }
-  return { open, reset, refresh };
+  return { open, reset, setTheme, refresh: () => viewer?.setTheme(theme) };
 }
 
 export function setupPlankPreview() {

@@ -14,7 +14,7 @@ The **local** badge (a shield) in the header shows what the page has contacted a
 
 ## Using it
 
-Open [Plank Compare](https://jossammil.github.io/plank-compare/), then choose or drop a file in **File 1** and **File 2**. Each file opens a small preview so you can check the column names and values before choosing keys. **Open in Plank** shows the selected worksheet, complete table, or full text in Plank’s viewer. You can also open the differences (the arrow icon beside the view tabs) or key issues there. The viewer always opens with just the table, in a plain light or dark theme to match the page; its corner button brings back the toolbar and column list.
+Open [Plank Compare](https://jossammil.github.io/plank-compare/), then choose or drop a file in **File 1** and **File 2**. Each file opens a small preview so you can check the column names and values before choosing keys. **Open in Plank** shows the selected worksheet, complete table, or full text in Plank’s viewer. You can also open the differences (the arrow icon beside the view tabs) or key issues there. The viewer always opens with just the table, in a plain light or dark theme to match the page; its corner button brings back the toolbar and column list. Nothing you change in the viewer is saved in your browser.
 
 For tables, choose a shared key or combination of key columns when row order differs. Use **Compared fields** to select the fields that matter for this comparison. All non-key fields start selected, including fields present in only one file. The schema summary shows column changes independently of that selection.
 
@@ -47,12 +47,13 @@ A saved HTML file includes the data shown in the review or the full comparison, 
 
 ### Try the examples
 
-[docs/examples](docs/examples) has two pairs of files to try:
+On the [online demo](https://jossammil.github.io/plank-compare/), **Try two classic horror film catalogs** under the file cards loads the first pair below. [docs/examples](docs/examples) has three pairs of files to try:
 
+- **[classic_horror_catalog_v1.csv](docs/examples/classic_horror_catalog_v1.csv) and [classic_horror_catalog_v2.csv](docs/examples/classic_horror_catalog_v2.csv)**: a film archive's catalog before and after a review. It shows corrected years and credits, a reused ID (completely different), a film withdrawn and two added, and a romanized name (Ishiro, Ishirō) that the Jaro–Winkler option counts as a close match.
 - **[plush_inventory_march.csv](docs/examples/plush_inventory_march.csv) and [plush_inventory_april.csv](docs/examples/plush_inventory_april.csv)**: a toy shop's stock list. The app matches rows by `id` and shows partly changed rows, a reused ID (completely different), rows only in one file, and a misspelled name that the Jaro–Winkler option counts as a close match.
 - **[closing_checklist_v1.txt](docs/examples/closing_checklist_v1.txt) and [closing_checklist_v2.txt](docs/examples/closing_checklist_v2.txt)**: a short text file with edited, removed, and added lines.
 
-These are fan-made, fictional samples. The shop, prices, stock counts, and checklist are invented. Character names from Poppy Playtime and Five Nights at Freddy's belong to their owners, and this project isn't affiliated with either game.
+The film archive is fictional: its formats, conditions and copy counts are invented, and runtimes vary between cuts of these films. The other pairs are fan-made, fictional samples. The shop, prices, stock counts, and checklist are invented. Character names from Poppy Playtime and Five Nights at Freddy's belong to their owners, and this project isn't affiliated with either game.
 
 ## From R
 

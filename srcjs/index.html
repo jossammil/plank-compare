@@ -36,6 +36,8 @@ button.primary{background:var(--accent);border-color:var(--accent);color:white;f
 .choose input{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}
 .note,.status,#key-error{font-size:13px;color:var(--muted)}
 .status{margin:12px 0}
+.demo{margin:-4px 0 12px;color:var(--muted);font-size:13px}
+.demo button{padding:0;border:0;background:none;color:var(--accent);font:inherit;text-decoration:underline;text-underline-offset:2px;cursor:pointer}
 .status:empty{display:none}
 .status.error,#key-error:not(:empty){color:#8c2525;white-space:pre-line}
 .bar{align-items:flex-start;margin:17px 0 10px}
@@ -304,6 +306,7 @@ button.danger{background:#a32d2d;border-color:#a32d2d;color:white;font-weight:65
     </section>
   </div>
   <p id="status" class="status" role="status"></p>
+  <p class="demo" id="demo" hidden>No files handy? <button type="button" id="demo-load">Try two classic horror film catalogs</button></p>
 
   <section id="comparison" aria-labelledby="diff-title" hidden>
     <h2 id="diff-title" class="sr-only">Comparison</h2>
@@ -416,6 +419,7 @@ button.danger{background:#a32d2d;border-color:#a32d2d;color:white;font-weight:65
   </form>
 </dialog>
 <div id="print-report" aria-hidden="true"></div>
+<script type="application/json" id="demo-files">/* DEMO FILES */</script>
 <script type="text/plain" id="plank-assets">/* PLANK ASSETS */</script>
 <script type="text/plain" id="word-reader">/* WORD READER */</script>
 <script type="text/plain" id="pdf-reader">/* PDF READER */</script>
