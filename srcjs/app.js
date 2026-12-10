@@ -17,7 +17,6 @@ const pending = [0, 0];
 const reading = [false, false];
 const errors = ['', ''];
 const modes = { changed: 'Changed', added: 'Added', removed: 'Removed', type: 'Type only' };
-const categories = { exact: 'All selected values match', partial: 'Partial match', none: 'No selected values match', unscored: 'No values to compare' };
 const narrow = matchMedia('(max-width: 840px)');
 const filePanes = [0, 1].map(side => createPlankPane($('pane-mount-' + side), $('pane-status-' + side)));
 let fileViewInput;
@@ -53,7 +52,8 @@ function applyTheme(theme) {
   const dark = theme === 'terminal';
   const description = dark ? 'Switch to light theme' : 'Switch to dark theme';
   document.documentElement.dataset.theme = dark ? 'terminal' : 'light';
-  $('theme').textContent = dark ? '☀︎' : '☾';
+  $('theme-moon').hidden = dark;
+  $('theme-sun').hidden = !dark;
   $('theme').setAttribute('aria-label', description);
   $('theme').title = description;
 }
@@ -236,10 +236,11 @@ function showMatching() {
   $('diff-title').textContent = 'Match rows';
   $('row-summary').textContent = '';
   $('diff-count').textContent = '';
+  paintSimilarity(null, '', []);
   $('key-picker').hidden = false;
   $('key-picker').open = true;
   $('field-picker').hidden = true;
-  for (const id of ['schema', 'filters', 'agreement']) $(id).replaceChildren();
+  for (const id of ['schema', 'filters']) $(id).replaceChildren();
   $('table-frame').hidden = $('pager').hidden = $('text-result').hidden = $('result-tools').hidden = true;
   $('empty-result').hidden = $('issues').hidden = true;
   if (view === 'all') view = 'differences';
@@ -256,18 +257,30 @@ function paint() {
   if (kind === 'table') {
     if (locked) result.rowCounts.forEach((count, side) => { $('meta-' + side).textContent = `${count.toLocaleString()} rows`; });
     message(context.replace(/ · $/, ''));
-    $('row-summary').textContent = result.paired == null ? '' :
-      `${result.paired.toLocaleString()} paired rows · ${result.fields.length.toLocaleString()} compared fields`;
+    const near = result.similarity?.near;
+    $('row-summary').textContent = [
+      near != null && near !== result.similarity.score ? `${near}% counting close text matches` : '',
+      result.paired == null ? '' : `${result.paired.toLocaleString()} paired rows · ${result.fields.length.toLocaleString()} compared fields`,
+    ].filter(Boolean).join(' · ');
     setKeys();
     if (!locked) paintFields();
     paintSchema();
     paintIssues();
     paintSummary();
   } else {
-    $('row-summary').textContent = `${result.added.toLocaleString()} ${result.added === 1 ? 'line' : 'lines'} added · ${result.removed.toLocaleString()} ${result.removed === 1 ? 'line' : 'lines'} removed`;
+    $('row-summary').textContent = '';
     $('diff-count').textContent = '';
     $('issues').hidden = true;
-    for (const id of ['schema', 'filters', 'agreement']) $(id).replaceChildren();
+    $('schema').replaceChildren();
+    const lines = count => count === 1 ? 'line' : 'lines';
+    const parts = [
+      ...(result.unchanged == null ? [] : [{ tone: 'same', count: result.unchanged, label: 'unchanged ' + lines(result.unchanged) }]),
+      { tone: 'removed', count: result.removed, label: lines(result.removed) + ' removed' },
+      { tone: 'added', count: result.added, label: lines(result.added) + ' added' },
+    ];
+    paintSimilarity(result.similarity, 'Lines unchanged: twice the unchanged lines divided by all lines in both files.',
+      result.unchanged == null ? [] : parts);
+    $('filters').replaceChildren(...parts.map(part => legendItem(part)));
     message(context.replace(/ · $/, ''));
   }
   paintView();
@@ -465,38 +478,61 @@ function group(entry, target) {
   }
 }
 
-function summaryButton(label, count, targetView, targetFilter, options = {}) {
-  const { disabled = false, title = '' } = options;
-  const button = h('button', label + ' ' + count.toLocaleString(), {
-    type: 'button', 'data-filter': targetFilter,
-    'aria-pressed': String(view === targetView && filter === targetFilter), title,
-  });
-  button.disabled = disabled;
-  button.onclick = () => setView(targetView, targetFilter);
-  return button;
-}
-
 function paintSummary() {
   const active = document.activeElement?.dataset.filter;
   const different = result.different ?? result.counts.changed + result.counts.added + result.counts.removed;
   $('diff-count').textContent = different.toLocaleString();
   $('view-differences').title = 'Rows different: changed values plus rows present on only one side.' +
     (result.counts.type ? ' Type-only differences have their own count.' : '');
-  const buttons = [
-    ...(result.counts.type ? [summaryButton('All differences', result.entries.length, 'differences', 'all')] : []),
-    // Empty categories are left out to keep the filters short.
-    ...Object.entries(modes).filter(([id]) => result.counts[id])
-      .map(([id, label]) => summaryButton(label, result.counts[id], 'differences', id)),
-  ];
+  const agreements = result.agreements ?? {};
+  const fullOnly = locked ? { view: 'differences', disabled: true, title: 'Open a full comparison to see all paired rows.' } : { view: 'all' };
+  // One legend: the bar's segments, which double as filters. Empty categories are left out.
+  const parts = [
+    { tone: 'same', count: agreements.exact, label: 'matching', filter: 'agreement:exact', ...fullOnly,
+      title: fullOnly.title ?? 'Paired rows where every compared value matches.' },
+    { tone: 'partial', count: agreements.partial, label: 'partly changed', filter: 'agreement:partial', view: 'differences',
+      title: 'Paired rows where some compared values differ.' },
+    { tone: 'none', count: agreements.none, label: 'completely different', filter: 'agreement:none', view: 'differences',
+      title: 'Paired rows where no compared value matches.' },
+    { tone: 'removed', count: result.counts.removed, label: 'only in File 1', filter: 'removed', view: 'differences' },
+    { tone: 'added', count: result.counts.added, label: 'only in File 2', filter: 'added', view: 'differences' },
+    { tone: 'empty', count: agreements.unscored, label: 'nothing to compare', filter: 'agreement:unscored', ...fullOnly,
+      title: fullOnly.title ?? 'Paired rows with no values in the compared fields.' },
+  ].filter(part => part.count);
+  const { score, near } = result.similarity ?? {};
+  paintSimilarity(score, 'Share of compared values that match. Rows in only one file count as fully different.' +
+    (near != null ? ` Counting text values at least 85% alike (Jaro–Winkler) as partly matching: ${near}%.` : ''), parts);
+  const type = result.counts.type ? [{ tone: 'type', count: result.counts.type, label: 'type only', filter: 'type', view: 'differences',
+    title: 'Values match but the data type differs. These rows are also counted as matching.' }] : [];
+  const buttons = [...parts, ...type].map(part => legendItem(part));
   $('filters').replaceChildren(...buttons);
-  const agreements = Object.entries(categories).filter(([id]) => result.agreements?.[id]).map(([id, label]) =>
-    summaryButton(label, result.agreements?.[id] ?? 0, locked ? 'differences' : 'all', 'agreement:' + id, {
-      disabled: locked && (id === 'exact' || id === 'unscored'),
-      title: locked && (id === 'exact' || id === 'unscored') ? 'Open a full comparison to see all paired rows.' : '',
-    })
-  );
-  $('agreement').replaceChildren(...(result.agreements ? agreements : []));
-  [...buttons, ...agreements].find(button => button.dataset.filter === active)?.focus();
+  buttons.find(button => button.dataset.filter === active)?.focus();
+}
+
+function paintSimilarity(score, title, parts) {
+  $('score').hidden = score == null;
+  $('score').textContent = score == null ? '' : `${score}% similar`;
+  $('score').title = title;
+  const shown = parts.filter(part => part.count);
+  $('sim-bar').hidden = !shown.length;
+  $('sim-bar').replaceChildren(...shown.map(part => {
+    const segment = h('span', null, { class: 'tone-' + part.tone });
+    segment.style.flexGrow = part.count;
+    return segment;
+  }));
+  $('sim-bar').setAttribute('aria-label', shown.map(part => `${part.count.toLocaleString()} ${part.label}`).join(', '));
+}
+
+// A legend entry; with a filter it is a toggle button for that filter.
+function legendItem({ tone, count, label, filter: target, view: targetView, disabled = false, title = '' }) {
+  const item = h(target ? 'button' : 'span', null, target ? { type: 'button', 'data-filter': target, title } : { class: 'legend-item' });
+  item.append(h('span', null, { class: 'swatch tone-' + tone, 'aria-hidden': 'true' }), `${count.toLocaleString()} ${label}`);
+  if (!target) return item;
+  const pressed = view === targetView && filter === target;
+  item.setAttribute('aria-pressed', String(pressed));
+  item.disabled = disabled;
+  item.onclick = () => pressed ? setView('differences', 'all') : setView(targetView, target);
+  return item;
 }
 
 function filteredRows() {
