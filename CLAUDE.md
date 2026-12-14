@@ -78,9 +78,9 @@ with just the table in its plain `classic` or `dark` theme. Don't use
 
 ## Open items
 
-- A new release: v0.2.0 (the Releases page's standalone copy) predates the
-  Local badge, Export menu, similarity score and demo. `DESCRIPTION` is still
-  0.2.0.
+- Publish the v0.3.0 release, drafted on GitHub, once this version is on
+  `main`. For later releases, bump `DESCRIPTION` and `package.json`, attach
+  `dist/plank-compare.plank.html` and the `R CMD build` tarball.
 - "Block network" support in Firefox and Safari.
 - Check the `.docx` export in Microsoft Word.
 - An "include unchanged-row summary" export option.
