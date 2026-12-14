@@ -93,6 +93,6 @@ R CMD build .
 R CMD check --no-manual plankcompare_*.tar.gz
 ```
 
-`srcjs/engine.js` is the shared comparison engine. The build writes the Pages site to `dist/` and bundles the HTML viewer and JS engine into `inst/app/`, allowing the R package to install without Node. The app starts blank. The GitHub Actions workflow builds and publishes it from `main`.
+`srcjs/engine.js` is the shared comparison engine. The build writes the Pages site to `dist/` and bundles the HTML viewer and JS engine into `inst/app/`, allowing the R package to install without Node. The app starts blank; the Pages build also offers the horror film demo files, which the package's copy leaves out. The GitHub Actions workflow builds and publishes it from `main`. [CLAUDE.md](CLAUDE.md) has notes on the repo's layout and rules, and how to update the bundled Plank viewer.
 
 The table and text comparison code was adapted from [DENR](https://github.com/jossammil/denr-app). The browser workbook and Parquet paths build on [Plank](https://github.com/jossammil/plank). The full Plank viewer is bundled from the pinned upstream build recorded in `srcjs/vendor/plank/VERSION.json` and starts when you open a preview. Browser document extraction uses [Mammoth](https://github.com/mwilliamson/mammoth.js) and [PDF.js](https://mozilla.github.io/pdf.js/). The package and viewer include the third-party license notices.
