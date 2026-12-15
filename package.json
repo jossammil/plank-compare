@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "build": "node srcjs/build.mjs",
-    "test": "node --test srcjs/*.test.mjs"
+    "test": "node --test srcjs/*.test.mjs",
+    "sync-plank": "node srcjs/sync-plank.mjs"
   },
   "dependencies": {
     "fflate": "0.8.3",

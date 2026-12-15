@@ -1,0 +1,72 @@
+name: Update Plank
+on:
+  schedule:
+    - cron: '7 12 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: update-plank
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      actions: write
+    env:
+      PLANK_DIR: ${{ github.workspace }}/.plank-upstream
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/checkout@v7.0.1
+        with:
+          repository: jossammil/plank
+          ref: main
+          path: .plank-upstream
+          persist-credentials: false
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+      # Plank commits its built viewer, and its own CI (including its
+      # embedding tests) fails when that build is out of date. The sync stops
+      # with an error if Plank's embedding API version changes.
+      - name: Sync Plank's built viewer
+        id: sync
+        run: |
+          npm run sync-plank
+          if git diff --quiet -- srcjs/vendor/plank; then
+            echo 'changed=false' >> "$GITHUB_OUTPUT"
+            echo "Plank is already up to date ($(git -C "$PLANK_DIR" rev-parse --short HEAD))." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo 'changed=true' >> "$GITHUB_OUTPUT"
+          fi
+      - name: Install dependencies
+        if: steps.sync.outputs.changed == 'true'
+        run: npm ci --ignore-scripts
+      - name: Tests and build
+        if: steps.sync.outputs.changed == 'true'
+        run: |
+          npm test
+          npm run build
+      - name: Commit tested Plank and publish
+        if: steps.sync.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          version=$(node -p "JSON.parse(require('fs').readFileSync('srcjs/vendor/plank/VERSION.json')).version")
+          commit=$(git -C "$PLANK_DIR" rev-parse --short HEAD)
+          git add srcjs/vendor/plank inst/app
+          git commit -m "Update Plank to $version ($commit)"
+          git -c credential.helper= -c 'credential.helper=!gh auth git-credential' pull --rebase --quiet origin main
+          git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push origin HEAD:main
+          # GITHUB_TOKEN pushes do not trigger the usual push workflow.
+          gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref main
+          echo "Updated Plank to $version ($commit) after tests and build; publication requested." >> "$GITHUB_STEP_SUMMARY"
