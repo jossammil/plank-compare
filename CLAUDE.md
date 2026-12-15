@@ -57,17 +57,36 @@ npm run build       # writes dist/ and inst/app/
 - `.claude/` and `archive/` are local only; don't commit them.
 - Work on a branch and open a pull request; the owner merges. Ask before
   pushing to `main`, changing GitHub topics, or creating or editing releases.
+  The one exception is the Update Plank workflow (below), which commits tested
+  Plank updates to `main` itself.
 
 ## The bundled Plank viewer
 
 `srcjs/vendor/plank/` holds a copy of [Plank](https://github.com/jossammil/plank)'s
-built files. `VERSION.json` records the version and commit. To update it from a
-Plank checkout:
+built files. `VERSION.json` records the version and commit.
 
-1. Copy `inst/htmlwidgets/lib/plank/plank-core.js` and `plank.css`,
-   `inst/COPYRIGHTS` (as `COPYRIGHTS`) and `LICENSE` into `srcjs/vendor/plank/`.
-2. Update `version`, `commit`, `dirty` and `syncedAt` in `VERSION.json`.
-3. Read Plank's `NEWS.md`, rebuild, test, and check the viewer in the browser.
+**Automatic updates:** `.github/workflows/update-plank.yml` checks
+`jossammil/plank`'s `main` daily at 12:07 UTC, or when run by hand from
+Actions. When Plank's committed build differs from the copy, it runs
+`npm run sync-plank`, `npm test` and `npm run build`, commits
+`srcjs/vendor/plank/` and `inst/app/` to `main`, and dispatches `pages.yml`
+(a push made with `GITHUB_TOKEN` doesn't trigger it). It makes no commit when
+the build is unchanged, and fails without changing anything when Plank's
+embedding API version is not the one below.
+
+To update by hand from a Plank checkout beside this one (`../plank`, or
+`PLANK_DIR`):
+
+1. Run `npm run sync-plank` (`srcjs/sync-plank.mjs`). It copies
+   `plank-core.js`, `plank.css`, `COPYRIGHTS` and `LICENSE` and writes
+   `VERSION.json`; it changes nothing when the copy already matches.
+2. Read Plank's `NEWS.md`, then `npm test`, `npm run build`, and check the
+   viewer in the browser.
+3. Commit `srcjs/vendor/plank/` and `inst/app/`.
+
+If Plank raises its embedding API version, the sync stops: update
+`srcjs/plank-preview.js` for the new API, then raise `API_VERSION` in
+`srcjs/sync-plank.mjs`.
 
 `srcjs/plank-preview.js` uses Plank's embedding API (apiVersion 1, Plank 0.15+):
 `Plank.mount(el, { title, theme, minimal: true }, { storagePrefix, remember: false, allowOpen: false })`,
