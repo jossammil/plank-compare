@@ -6,21 +6,22 @@
 plank_compare(original, revised, by = NULL, file = NULL,
   scope = c("review", "full"), mode = c("auto", "table", "text"),
   original_sheet = NULL, revised_sheet = NULL, open = interactive(),
-  fields = NULL, text_similarity = FALSE)
+  fields = NULL, text_similarity = FALSE, unchanged = FALSE)
 
 plank_compare_cli(args = commandArgs(trailingOnly = TRUE))
 }
 \arguments{
   \item{original, revised}{Two local file paths or data frames.}
   \item{by}{Character vector of shared key columns. \code{NULL} suggests a recognized unique ID when available. Use \code{character()} to explicitly match by row position.}
-  \item{file}{Optional path for a self-contained HTML file.}
-  \item{scope}{Save differences and context with \code{"review"}, or include both selected inputs with \code{"full"}.}
+  \item{file}{Optional output path. The extension sets the kind: \code{.md} for a Markdown report, \code{.txt} for a plain text report, \code{.csv} for the differences as a table, and anything else for a self-contained interactive HTML file.}
+  \item{scope}{For an HTML file: save differences and context with \code{"review"}, or include both selected inputs with \code{"full"}.}
   \item{mode}{Compare tables or UTF-8 text. Auto mode uses the input formats.}
   \item{original_sheet, revised_sheet}{Optional Excel worksheet name. The default is the first worksheet.}
-  \item{open}{Open the generated HTML in a browser.}
+  \item{open}{Open the generated file.}
   \item{fields}{Optional character vector of fields to compare. The default compares all non-key fields. Use \code{character()} for key coverage only.}
   \item{text_similarity}{Show Jaro--Winkler similarity for changed short text values.}
-  \item{args}{Two input paths, an output HTML path, optional key columns, and optional \code{--field=NAME} and \code{--text-similarity} flags.}
+  \item{unchanged}{For a table comparison saved as \code{.md} or \code{.txt}: also report how many paired rows match, and which (the first 1,000).}
+  \item{args}{Two input paths, an output path, optional key columns, and optional \code{--field=NAME}, \code{--text-similarity} and \code{--unchanged} flags.}
 }
 \value{
 \code{plank_compare()} returns a comparison object. \code{summary()} gives the difference counts. The command-line function prints the result and returns invisibly.

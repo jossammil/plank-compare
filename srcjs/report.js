@@ -15,15 +15,36 @@ function plural(count, word) {
   return `${count.toLocaleString('en-US')} ${word}${count === 1 ? '' : 's'}`;
 }
 
-// One neutral description of a comparison; every export format is written from it.
-export function buildReport({ kind, labels, keys = [], result, created }) {
+// A report names at most this many unchanged rows; the rest are counted.
+export const UNCHANGED_LIMIT = 1000;
+
+// How many paired rows match, and which. A saved review has the count but not the rows.
+function unchangedRows(result) {
+  const { same } = result.counts;
+  const share = result.paired ? ` (${Math.round(100 * same / result.paired)}%)` : '';
+  const lines = [`${same.toLocaleString('en-US')} of ${plural(result.paired, 'paired row')}${share} ` +
+    `${same === 1 ? 'has' : 'have'} no differences in the compared fields.`];
+  if (same && result.rows) {
+    const names = result.rows.filter(row => row.status === 'same').map(row => row.key);
+    lines.push(names.slice(0, UNCHANGED_LIMIT).join(', ') +
+      (names.length > UNCHANGED_LIMIT ? `, and ${(names.length - UNCHANGED_LIMIT).toLocaleString('en-US')} more` : ''));
+  }
+  return lines;
+}
+
+/**
+ * One neutral description of a comparison; every export format is written from it.
+ * `source` says where it was made. `unchanged` adds a section on the rows that
+ * match, for tables only: a text report already counts its unchanged lines.
+ */
+export function buildReport({ kind, labels, keys = [], result, created, source = 'in your browser', unchanged = false }) {
   const files = labels.map((label, side) => ({
     title: `File ${side + 1} (${side ? 'revised' : 'original'})`,
     name: label.name,
     detail: [label.sheet && kind === 'table' && /\.xls[mx]$/i.test(label.name) ? 'Worksheet ' + label.sheet : '',
       label.document ? 'Extracted ' + label.document.format + ' text' : ''].filter(Boolean).join(' · '),
   }));
-  const report = { title: 'Plank Compare report', created, kind, files, settings: [], summary: [], notes: [] };
+  const report = { title: 'Plank Compare report', made: `Created ${created} ${source}.`, kind, files, settings: [], summary: [], notes: [] };
   if (kind === 'text') {
     report.settings.push(['Compared as', 'Text']);
     report.summary.push(
@@ -70,6 +91,7 @@ export function buildReport({ kind, labels, keys = [], result, created }) {
       note: [reason === 'type' ? 'Type differs' : '', score != null ? score + '% text similarity' : ''].filter(Boolean).join(' · '),
     })),
   }));
+  if (unchanged) report.unchanged = unchangedRows(result);
   report.issues = result.issues.map(issue =>
     `File ${issue.side + 1} row ${issue.number} · ${issue.reason}${issue.key ? ' · ' + issue.key : ''}`);
   return report;
@@ -98,7 +120,7 @@ function fence(text) {
 }
 
 export function toMarkdown(report) {
-  const out = [`# ${report.title}`, '', `Created ${report.created} in your browser.`, '', '## Files', ''];
+  const out = [`# ${report.title}`, '', report.made, '', '## Files', ''];
   for (const file of report.files) out.push(`- **${file.title}:** ${mdCell(file.name)}${file.detail ? ' · ' + mdCell(file.detail) : ''}`);
   out.push('', '## Settings', '');
   for (const [label, value] of report.settings) out.push(`- **${label}:** ${mdCell(value)}`);
@@ -122,6 +144,7 @@ export function toMarkdown(report) {
       }
     }
   }
+  if (report.unchanged) out.push('', '## Unchanged rows', '', ...report.unchanged.flatMap(line => [mdCell(line), '']));
   if (report.issues?.length) out.push('', '## Key issues', '', ...report.issues.map(issue => '- ' + mdCell(issue)));
   return out.join('\n').replace(/\n{3,}/g, '\n\n').trim() + '\n';
 }
@@ -131,7 +154,7 @@ function underline(text, character) {
 }
 
 export function toText(report) {
-  const out = [...underline(report.title, '='), '', `Created ${report.created} in your browser.`, '', ...underline('Files', '-')];
+  const out = [...underline(report.title, '='), '', report.made, '', ...underline('Files', '-')];
   for (const file of report.files) out.push(`${file.title}: ${file.name}${file.detail ? ' · ' + file.detail : ''}`);
   out.push('', ...underline('Settings', '-'));
   for (const [label, value] of report.settings) out.push(`${label}: ${value}`);
@@ -152,6 +175,7 @@ export function toText(report) {
       }
     }
   }
+  if (report.unchanged) out.push('', ...underline('Unchanged rows', '-'), ...report.unchanged);
   if (report.issues?.length) out.push('', ...underline('Key issues', '-'), ...report.issues.map(issue => '- ' + issue));
   return out.join('\n') + '\n';
 }
@@ -178,7 +202,7 @@ function escapeHtml(text) {
 // Markup for the printable report. Every value is escaped.
 export function toHtml(report) {
   const e = escapeHtml;
-  const out = [`<h1>${e(report.title)}</h1>`, `<p class="report-meta">Created ${e(report.created)} in your browser.</p>`,
+  const out = [`<h1>${e(report.title)}</h1>`, `<p class="report-meta">${e(report.made)}</p>`,
     '<h2>Files</h2><ul>', ...report.files.map(f => `<li><b>${e(f.title)}:</b> ${e(f.name)}${f.detail ? ' · ' + e(f.detail) : ''}</li>`), '</ul>',
     '<h2>Settings</h2><ul>', ...report.settings.map(([l, v]) => `<li><b>${e(l)}:</b> ${e(v)}</li>`), '</ul>',
     '<h2>Summary</h2><table class="report-summary"><tbody>',
@@ -205,6 +229,7 @@ export function toHtml(report) {
       out.push('</section>');
     }
   }
+  if (report.unchanged) out.push('<h2>Unchanged rows</h2>', ...report.unchanged.map(line => `<p>${e(line)}</p>`));
   if (report.issues?.length) out.push('<h2>Key issues</h2><ul>', ...report.issues.map(i => `<li>${e(i)}</li>`), '</ul>');
   return out.join('');
 }
@@ -245,7 +270,7 @@ const docxStyles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 </w:styles>`;
 
 export function toDocx(report) {
-  const body = [para(run(report.title), 'Title'), para(run(`Created ${report.created} in your browser.`, '<w:color w:val="526273"/>')),
+  const body = [para(run(report.title), 'Title'), para(run(report.made, '<w:color w:val="526273"/>')),
     para(run('Files'), 'Heading1'),
     ...report.files.map(f => para(run(f.title + ': ', '<w:b/>') + run(f.name + (f.detail ? ' · ' + f.detail : '')))),
     para(run('Settings'), 'Heading1'),
@@ -274,6 +299,7 @@ export function toDocx(report) {
       }
     }
   }
+  if (report.unchanged) body.push(para(run('Unchanged rows'), 'Heading1'), ...report.unchanged.map(line => para(run(line))));
   if (report.issues?.length) body.push(para(run('Key issues'), 'Heading1'), ...report.issues.map(i => para(run('• ' + i))));
 
   const document = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +

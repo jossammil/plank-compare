@@ -17,6 +17,8 @@ repo is put together and the rules to keep when changing it.
     the R package's copy, without the demo files.
 - `R/`, `tests/`, `man/`, `DESCRIPTION`: the `plankcompare` R package. It runs
   the same `engine.js` through V8, so new engine result fields reach R as-is.
+  `srcjs/r-engine.js` is what R gets: the engine plus the Markdown, text and CSV
+  writers of `report.js`.
 - `srcjs/vendor/plank/`: the bundled Plank viewer (see below).
 - `docs/examples/`: sample file pairs; `docs/screenshot.png`: the README image.
 
@@ -95,14 +97,21 @@ then `openTable()` and `setTheme()` on the returned handle. With
 with just the table in its plain `classic` or `dark` theme. Don't use
 `el.pqshell` or `el.plank`; they are Plank internals.
 
+## Releases
+
+Bump `DESCRIPTION` and `package.json`, and attach
+`dist/plank-compare.plank.html` and the `R CMD build` tarball. v0.3.0 was
+published on 2026-12-14.
+
+## Block network
+
+The badge's **Block network** adds a second Content Security Policy after the
+page has loaded. Tested on 2026-12-29 with Playwright 1.65.1: Chrome, WebKit
+and Firefox all enforce it, for `fetch`, `import()`, script tags and new
+workers. It does not reach a worker that was already running.
+
 ## Open items
 
-- Publish the v0.3.0 release, drafted on GitHub, once this version is on
-  `main`. For later releases, bump `DESCRIPTION` and `package.json`, attach
-  `dist/plank-compare.plank.html` and the `R CMD build` tarball.
-- "Block network" support in Firefox and Safari.
 - Check the `.docx` export in Microsoft Word.
-- An "include unchanged-row summary" export option.
-- Markdown, text and CSV export from R.
 - A shared "local kit" (badge and Reset) for Plank, denr and other local-first
   apps; Plank 0.15 now offers `Plank.ui` with the same icons.

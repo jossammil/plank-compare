@@ -140,12 +140,21 @@ read_plank_input <- function(x, context, sheet, mode, side) {
   stop("Table mode requires Excel, CSV, TSV, Parquet, or a tabular RDS file.", call. = FALSE)
 }
 
+# The report a path asks for by its extension; NULL for the interactive HTML file.
+report_format <- function(file) {
+  if (is.null(file)) return(NULL)
+  if (!is.character(file) || length(file) != 1L || is.na(file) || !nzchar(file)) {
+    stop("Choose an output file path.", call. = FALSE)
+  }
+  switch(tolower(tools::file_ext(file)), md = , markdown = "md", txt = "txt", csv = "csv", NULL)
+}
+
 #' Compare two files or data frames
 #' @export
 plank_compare <- function(original, revised, by = NULL, file = NULL,
   scope = c("review", "full"), mode = c("auto", "table", "text"),
   original_sheet = NULL, revised_sheet = NULL, open = interactive(),
-  fields = NULL, text_similarity = FALSE) {
+  fields = NULL, text_similarity = FALSE, unchanged = FALSE) {
   scope <- match.arg(scope)
   mode <- match.arg(mode)
   if (!is.null(by) && (!is.character(by) || anyNA(by) || any(!nzchar(by)) || anyDuplicated(by))) {
@@ -156,6 +165,16 @@ plank_compare <- function(original, revised, by = NULL, file = NULL,
   }
   if (!is.logical(text_similarity) || length(text_similarity) != 1L || is.na(text_similarity)) {
     stop("Set text_similarity to TRUE or FALSE.", call. = FALSE)
+  }
+  if (!is.logical(unchanged) || length(unchanged) != 1L || is.na(unchanged)) {
+    stop("Set unchanged to TRUE or FALSE.", call. = FALSE)
+  }
+  report <- report_format(file)
+  if (scope == "full" && !is.null(report)) {
+    stop("Only an HTML file can include both inputs. Use an .html path, or leave out scope.", call. = FALSE)
+  }
+  if (unchanged && !isTRUE(report %in% c("md", "txt"))) {
+    stop("unchanged = TRUE adds to a Markdown (.md) or text (.txt) report. Give file one of those extensions.", call. = FALSE)
   }
   context <- V8::v8()
   context$source(app_asset("engine.js"))
@@ -186,8 +205,22 @@ plank_compare <- function(original, revised, by = NULL, file = NULL,
   })
   if (is.null(file) && isTRUE(open)) file <- tempfile("plank-compare-", fileext = ".html")
   if (!is.null(file)) {
-    if (!is.character(file) || length(file) != 1L || is.na(file) || !nzchar(file)) stop("Choose an output HTML path.")
     if (file.exists(file)) stop("The output file already exists. Choose a different path.", call. = FALSE)
+  }
+  if (!is.null(report)) {
+    # The result is worked out again here, with the unchanged rows when they are wanted.
+    details <- list(kind = mode, labels = labels, keys = as.list(keys),
+      created = format(Sys.time(), "%Y-%m-%d %H:%M"), source = "with the plankcompare R package", unchanged = unchanged)
+    context$assign("details", V8::JS(as_json(details)))
+    if (mode == "table") {
+      settings$includeRows <- unchanged
+      context$eval(paste0("details.result = PlankCompare.compare(input,", as_json(as.list(keys)), ",", as_json(settings), ");"))
+    } else {
+      context$eval(paste0("details.result = ", result_json, ";"))
+    }
+    contents <- context$eval(paste0("PlankCompare.writeReport(", as_json(report), ", details)"))
+    writeLines(enc2utf8(contents), file, sep = "", useBytes = TRUE)
+  } else if (!is.null(file)) {
     payload <- paste0('{"version":1,"mode":', as_json(mode), ',"scope":', as_json(scope),
       ',"labels":', as_json(labels), ',"keys":', as_json(as.list(keys)),
       if (mode == "table") paste0(',"fields":', as_json(result$fields), ',"textSimilarity":', as_json(text_similarity)),
@@ -199,6 +232,8 @@ plank_compare <- function(original, revised, by = NULL, file = NULL,
     if (length(pieces) != 2L) stop("Could not locate the HTML report template.")
     writeLines(enc2utf8(paste0(pieces[1L], '<script type="application/json" id="embedded">',
       payload, '</script>', pieces[2L])), file, useBytes = TRUE)
+  }
+  if (!is.null(file)) {
     file <- normalizePath(file, winslash = "/", mustWork = TRUE)
     if (isTRUE(open)) utils::browseURL(file)
   }
@@ -227,15 +262,16 @@ print.plank_comparison <- function(x, ...) {
 #' @export
 plank_compare_cli <- function(args = commandArgs(trailingOnly = TRUE)) {
   if (length(args) < 3L) {
-    stop("Provide original, revised, and output HTML paths, followed by optional key columns.", call. = FALSE)
+    stop("Provide original, revised, and output paths, followed by optional key columns.", call. = FALSE)
   }
   options <- args[-seq_len(3L)]
   field_options <- startsWith(options, "--field=")
   similarity <- options == "--text-similarity"
-  keys <- options[!field_options & !similarity]
+  unchanged <- options == "--unchanged"
+  keys <- options[!field_options & !similarity & !unchanged]
   if (!length(keys)) keys <- NULL
   fields <- if (any(field_options)) sub("^--field=", "", options[field_options]) else NULL
   print(plank_compare(args[[1L]], args[[2L]], by = keys, fields = fields,
-    text_similarity = any(similarity), file = args[[3L]], open = FALSE))
+    text_similarity = any(similarity), unchanged = any(unchanged), file = args[[3L]], open = FALSE))
   invisible(NULL)
 }

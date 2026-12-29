@@ -17,7 +17,7 @@ const wordNotices = [
 const [app, engine, html, license, css, js] = await Promise.all([
   build({ entryPoints: [new URL('./app.js', import.meta.url).pathname], bundle: true, write: false,
     format: 'iife', minify: true, loader: { '.R': 'text' }, legalComments: 'eof' }),
-  build({ entryPoints: [new URL('./engine.js', import.meta.url).pathname], bundle: true, write: false,
+  build({ entryPoints: [new URL('./r-engine.js', import.meta.url).pathname], bundle: true, write: false,
     format: 'iife', globalName: 'PlankCompare', minify: true, platform: 'neutral' }),
   read('srcjs/index.html'),
   Promise.all(['LICENSE.md', 'node_modules/fflate/LICENSE', 'node_modules/hyparquet/LICENSE', 'node_modules/fzstd/LICENSE',

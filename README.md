@@ -38,7 +38,7 @@ Word and PDF text readers are bundled and load only when needed.
 **Export** in the header saves a report of the comparison:
 
 - **Print or save as PDF** opens your browser's print dialog with a printable report.
-- **Word document (.docx)**, **Markdown (.md)**, and **Plain text (.txt)** contain the files, settings, summary counts, every difference, and key issues.
+- **Word document (.docx)**, **Markdown (.md)**, and **Plain text (.txt)** contain the files, settings, summary counts, every difference, and key issues. For tables, **List unchanged rows in these reports** adds how many rows match, and which (the first 1,000).
 - **Differences as CSV** has one row per changed field or text line.
 - **Interactive review (.html)** includes keys, selected fields, counts, and changed values or lines with context.
 - **Full comparison with both files (.html)** includes both selected worksheets, tables, or extracted texts so the recipient can inspect the complete inputs and change comparison settings.
@@ -74,6 +74,8 @@ comparison <- plank_compare(
 )
 summary(comparison)
 ```
+
+The extension of `file` sets what is saved: `.md` or `.txt` for the same reports as the browser's Export menu (`unchanged = TRUE` adds the rows that match), `.csv` for the differences as a table, and anything else for the interactive HTML file.
 
 `summary()` returns the similarity score (percent) and the row counts. Use `scope = "full"` to include both inputs. The same function accepts data frames directly. A row key is suggested when the inputs have a recognized unique ID. Otherwise specify the shared keys or use `by = character()` to match by position. Optional readers are `readxl` for Excel, `officer` for Word, `pdftools` for PDF, and either `arrow` or `nanoparquet` for Parquet. The R Excel reader compares stored cell values; the browser reader also shows saved formula text. Details such as fonts and cell colors are outside the comparison.
 

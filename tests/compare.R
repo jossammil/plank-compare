@@ -80,3 +80,26 @@ if (requireNamespace("pdftools", quietly = TRUE)) {
   stopifnot(identical(unname(summary(compared)[c("added", "removed")]), c(1L, 1L)))
   stopifnot(any(grepl('"missingPages":[2]', readLines(review), fixed = TRUE)))
 }
+
+# Reports by file extension
+reported <- function(extension, ..., original = old, revised = new) {
+  path <- file.path(folder, paste0("report-", length(list.files(folder)), ".", extension))
+  made <- plank_compare(original, revised, ..., file = path, open = FALSE)
+  stopifnot(identical(made$file, normalizePath(path, winslash = "/")))
+  readLines(path, warn = FALSE, encoding = "UTF-8")
+}
+refused <- function(...) inherits(try(plank_compare(old, new, by = "case_id", open = FALSE, ...), silent = TRUE), "try-error")
+markdown <- reported("md", by = "case_id")
+stopifnot(markdown[1L] == "# Plank Compare report", any(grepl("with the plankcompare R package.", markdown, fixed = TRUE)))
+stopifnot(any(grepl("| text | pending (Text) |", markdown, fixed = TRUE)), !any(grepl("Unchanged rows", markdown)))
+same <- old
+same$text[1L] <- "changed"
+plain <- reported("txt", by = "case_id", unchanged = TRUE, revised = same)
+at <- which(plain == "Unchanged rows")
+stopifnot(length(at) == 1L, grepl("^2 of 3 paired rows", plain[at + 2L]), plain[at + 3L] == "002, 003")
+differences <- utils::read.csv(text = sub("^\ufeff", "", reported("csv", by = "case_id")), check.names = FALSE)
+stopifnot(identical(names(differences)[1:3], c("Status", "Key", "Field")), nrow(differences) == 4L)
+lines_report <- reported("md", original = one, revised = two)
+stopifnot("```diff" %in% lines_report, "+ After" %in% lines_report)
+stopifnot(refused(file = file.path(folder, "full.md"), scope = "full"), refused(unchanged = TRUE),
+  refused(file = file.path(folder, "x.csv"), unchanged = TRUE), refused(file = file.path(folder, "x.html"), unchanged = TRUE))
