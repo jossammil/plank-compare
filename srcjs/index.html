@@ -231,6 +231,8 @@ button.danger{background:#a32d2d;border-color:#a32d2d;color:white;font-weight:65
 .menu-panel .icon{color:var(--muted)}
 .menu-panel hr{border:0;border-top:1px solid var(--line);margin:4px 0;width:100%}
 .menu-panel .note{padding:4px 9px}
+.menu-check{display:flex;align-items:center;gap:10px;min-height:var(--tool-h,28px);padding:0 9px;font-size:13px;color:var(--muted)}
+.menu-check input{margin:0 2px}
 #print-report{display:none}
 @media print{
   :root,[data-theme]{color-scheme:light;--paper:#fff;--ink:#111;--muted:#444;--line:#bbb;--panel:#fff;--border:#999;--thead:#e6ebf0;--reverse:#111;--group:#f0f3f6;--field:#222;--green:#e6f4e8;--red:#fbe9e9}
@@ -276,6 +278,7 @@ button.danger{background:#a32d2d;border-color:#a32d2d;color:white;font-weight:65
           <button class="export" type="button" data-export="docx"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5M8.5 12l1.2 5 1.3-4 1.3 4 1.2-5"/></svg>Word document <span>.docx</span></button>
           <button class="export" type="button" data-export="md"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 15V9l3 3 3-3v6M17 9v6m-2-2 2 2 2-2"/></svg>Markdown <span>.md</span></button>
           <button class="export" type="button" data-export="txt"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg>Plain text <span>.txt</span></button>
+          <label class="menu-check" id="export-unchanged-row"><input type="checkbox" id="export-unchanged">List unchanged rows in these reports</label>
           <button class="export" type="button" data-export="csv"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="1"/><path d="M3 10h18M3 15h18M9 4v16"/></svg>Differences as CSV <span>.csv</span></button>
           <hr>
           <button class="export" id="save-review" type="button" data-export="review"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5M10 13l-2 2 2 2M14 13l2 2-2 2"/></svg>Interactive review <span>.html</span></button>

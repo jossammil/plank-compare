@@ -751,6 +751,7 @@ const badge = mountLocalBadge(document.querySelector('.app-tools'), {
 function setExportable(ready) {
   for (const button of document.querySelectorAll('.export')) button.disabled = !ready;
   $('save-full').hidden = locked;
+  $('export-unchanged-row').hidden = ready && kind === 'text';
   $('export-hint').hidden = ready;
 }
 
@@ -774,7 +775,8 @@ function exportAs(format) {
   if (!result) return;
   if (format === 'review' || format === 'full') return save(format);
   const created = timestamp();
-  const report = buildReport({ kind, labels: currentLabels(), keys: kind === 'table' ? keys : [], result, created });
+  const report = buildReport({ kind, labels: currentLabels(), keys: kind === 'table' ? keys : [], result, created,
+    unchanged: $('export-unchanged').checked });
   const name = 'plank-report-' + created.slice(0, 10);
   if (format === 'print') printReport(report);
   else if (format === 'docx') {
@@ -886,6 +888,8 @@ for (const picker of document.querySelectorAll('.picker')) picker.addEventListen
   picker.open = false;
   picker.querySelector('summary').focus();
 });
+// Safari does not focus a checkbox on click, and Escape closes the menu only from inside it.
+$('export-unchanged').onchange = event => event.currentTarget.focus();
 $('export-menu').addEventListener('keydown', event => {
   if (event.key !== 'Escape' || !$('export-menu').open) return;
   $('export-menu').open = false;

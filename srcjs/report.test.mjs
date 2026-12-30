@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { strFromU8, unzipSync } from 'fflate';
 import { compare, compareText, parseDelimited } from './engine.js';
-import { buildReport, toCsv, toDocx, toHtml, toMarkdown, toText } from './report.js';
+import { buildReport, toCsv, toDocx, toHtml, toMarkdown, toText, UNCHANGED_LIMIT } from './report.js';
+import { writeReport } from './r-engine.js';
 
 const original = parseDelimited('id,status,note\n001,Pending,a|b\n002,Open,same\n003,Closed,gone', ',');
 const revised = parseDelimited('id,status,note\n001,Reviewed,"<x> & *y*"\n002,Open,same\n004,New,added', ',');
@@ -34,6 +35,37 @@ test('plain text and HTML reports carry the same changes', () => {
   const html = toHtml(report);
   assert.match(html, /&lt;x&gt; &amp; \*y\* \(Text\)/);
   assert.doesNotMatch(html, /<x>/);
+});
+
+test('unchanged rows are listed only when asked for, in every report format', () => {
+  assert.equal(report.unchanged, undefined);
+  assert.doesNotMatch(toMarkdown(report), /Unchanged rows/);
+  const withRows = compare([original, revised], ['id'], { includeRows: true });
+  const listed = buildReport({ kind: 'table', labels, keys: ['id'], result: withRows, created: 'today', unchanged: true });
+  assert.deepEqual(listed.unchanged, ['1 of 2 paired rows (50%) has no differences in the compared fields.', '002']);
+  assert.match(toMarkdown(listed), /## Unchanged rows\n\n1 of 2 paired rows \(50%\) has no differences in the compared fields\.\n\n002\n/);
+  assert.match(toText(listed), /Unchanged rows\n-+\n1 of 2 .*\n002\n/);
+  assert.match(toHtml(listed), /<h2>Unchanged rows<\/h2><p>1 of 2 .*<\/p><p>002<\/p>/);
+  assert.match(strFromU8(unzipSync(toDocx(listed))['word/document.xml']), /Unchanged rows/);
+  // A saved review keeps the counts but not the rows, and a text report has none.
+  assert.equal(buildReport({ kind: 'table', labels, keys: ['id'], result, created: 'today', unchanged: true }).unchanged.length, 1);
+  const lines = buildReport({ kind: 'text', labels, result: compareText('a', 'b'), created: 'today', unchanged: true });
+  assert.equal(lines.unchanged, undefined);
+});
+
+test('a long list of unchanged rows is cut and counted', () => {
+  const many = parseDelimited('id,v\n' + Array.from({ length: UNCHANGED_LIMIT + 5 }, (_, i) => `r${i},1`).join('\n'), ',');
+  const same = compare([many, many], ['id'], { includeRows: true });
+  const [sentence, rows] = buildReport({ kind: 'table', labels, keys: ['id'], result: same, created: 'today', unchanged: true }).unchanged;
+  assert.match(sentence, /^1,005 of 1,005 paired rows \(100%\) have no differences/);
+  assert.match(rows, /^r0, r1, .*, r999, and 5 more$/);
+});
+
+test('the R package writes the same reports, and says where they were made', () => {
+  const details = { kind: 'table', labels, keys: ['id'], result, created: 'today', source: 'with the plankcompare R package' };
+  assert.equal(writeReport('md', details), toMarkdown(buildReport(details)));
+  assert.match(writeReport('txt', details), /Created today with the plankcompare R package\./);
+  assert.equal(writeReport('csv', details), toCsv(details));
 });
 
 test('CSV lists one row per changed field and quotes where needed', () => {
