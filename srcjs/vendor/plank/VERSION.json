@@ -1,7 +1,7 @@
 {
   "package": "plank",
-  "version": "0.15.0",
-  "commit": "c2061977464cf251601c1c43333d3508bba73cb6",
+  "version": "0.16.1",
+  "commit": "71ee68b97227d26b32e10ceeaa946b5a56fec562",
   "dirty": false,
   "files": [
     "plank-core.js",
@@ -9,5 +9,5 @@
     "COPYRIGHTS",
     "LICENSE"
   ],
-  "syncedAt": "2026-12-10T13:47:01.000Z"
+  "syncedAt": "2026-12-30T19:25:44.740Z"
 }
