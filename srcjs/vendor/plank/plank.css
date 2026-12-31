@@ -202,6 +202,7 @@
 
 /* Monospace mode */
 .pqv.pqv-mono .pqv-scroller,
+.pqv.pqv-mono .pqv-cross-table,
 .pqv.pqv-mono .pqv-pstats,
 .pqv.pqv-mono .pqv-pname,
 .pqv.pqv-mono .pqv-pop-name {
@@ -1010,6 +1011,121 @@ select.pqv-input {
   outline-offset: -2px;
 }
 
+/* calculated columns */
+.pqv-fx {
+  flex: none;
+  color: var(--pqv-accent);
+  font: italic 600 11px/15px Georgia, "Times New Roman", serif;
+}
+
+.pqv-hname > .pqv-fx {
+  margin-right: 5px;
+}
+
+.pqv-calc-acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+  margin-bottom: 8px;
+}
+
+.pqv-calc-acts code {
+  flex: 1 0 100%;
+  overflow-wrap: anywhere;
+  color: var(--pqv-muted);
+  font-size: 11px;
+}
+
+.pqv-calcpanel {
+  width: 420px;
+  max-width: calc(100% - 8px);
+}
+
+/* the panel scrolls; its parts keep their height */
+.pqv-calcpanel .pqv-mark-body > * {
+  flex: none;
+}
+
+.pqv-mark-row.pqv-calc-row {
+  align-items: flex-start;
+}
+
+.pqv-calc-row > span:first-child {
+  padding-top: 6px;
+}
+
+.pqv-mark-row .pqv-calc-text {
+  height: auto;
+  min-height: 62px;
+  padding: 6px 8px;
+  font: 12px/17px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  resize: vertical;
+}
+
+.pqv-calc-preview {
+  overflow-x: auto;
+}
+
+.pqv-calc-preview table {
+  border-collapse: collapse;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.pqv-calc-preview th,
+.pqv-calc-preview td {
+  max-width: 160px;
+  padding: 2px 10px 2px 0;
+  overflow: hidden;
+  border-bottom: 1px solid var(--pqv-line);
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pqv-calc-preview th {
+  color: var(--pqv-muted);
+  font-weight: 600;
+}
+
+.pqv-calc-preview .pqv-calc-new {
+  color: var(--pqv-accent);
+}
+
+.pqv-calc-preview td:last-child {
+  font-weight: 600;
+}
+
+.pqv-calc-help {
+  font-size: 12px;
+}
+
+.pqv-calc-help summary {
+  color: var(--pqv-accent);
+  cursor: pointer;
+}
+
+.pqv-calc-help ul {
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pqv-calc-help li {
+  padding: 2px 0;
+  color: var(--pqv-muted);
+}
+
+.pqv-calc-help code {
+  color: var(--pqv-fg);
+}
+
+.pqv-calcpanel .pqv-opt-note {
+  margin: 0;
+  padding: 4px 12px 10px;
+}
+
 .pqv-status-or {
   text-decoration: underline dotted;
   text-underline-offset: 3px;
@@ -1078,6 +1194,10 @@ select.pqv-input {
   font-size: 12px;
 }
 
+.pqv-mark-msg.pqv-bad-text {
+  color: var(--pqv-bad);
+}
+
 .pqv-mark-manage {
   display: flex;
   flex-direction: column;
@@ -1088,6 +1208,24 @@ select.pqv-input {
 
 .pqv-mark-confirm {
   font-size: 12px;
+}
+
+.pqv-views-cross {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px 6px;
+  color: var(--pqv-muted);
+  font-size: 12px;
+}
+
+.pqv-views-cross select {
+  flex: 1;
+  min-width: 0;
+}
+
+.pqv-mark-confirm .pqv-link + .pqv-link {
+  margin-left: 10px;
 }
 
 .pqv-danger {
@@ -1424,6 +1562,151 @@ select.pqv-input {
   }
 }
 
+/* ---- summary row: a figure per column at the foot of the table ---- */
+
+.pqv-foot {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  min-width: 100%;
+  border-top: 1px solid var(--pqv-line-strong);
+  border-bottom: 1px solid var(--pqv-line);
+  background: var(--pqv-head);
+}
+
+.pqv-foot[hidden] {
+  display: none;
+}
+
+.pqv-fcell {
+  flex: none;
+  border-right: 1px solid var(--pqv-line);
+}
+
+.pqv-fcell.pqv-hpin {
+  position: sticky;
+  z-index: 1;
+  background: var(--pqv-head);
+}
+
+.pqv-fcell.pqv-hpin-last {
+  border-right-color: var(--pqv-line-strong);
+}
+
+.pqv-foot.pqv-pinshadow .pqv-fcell.pqv-hpin-last {
+  box-shadow: 3px 0 4px -2px rgba(15, 23, 42, 0.18);
+}
+
+.pqv-fig {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  height: max(24px, var(--pqv-row-h, 26px));
+  margin: 0;
+  padding: 0 8px;
+  overflow: hidden;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.pqv-fig:hover,
+.pqv-fig[aria-expanded="true"] {
+  background: var(--pqv-hover);
+}
+
+.pqv-fig:focus-visible {
+  outline: 2px solid var(--pqv-accent);
+  outline-offset: -2px;
+}
+
+.pqv-figname {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--pqv-muted);
+  font-size: 10px;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.pqv-figval {
+  flex: none;
+  max-width: 100%;
+  overflow: hidden;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  text-overflow: ellipsis;
+}
+
+.pqv-fignum {
+  justify-content: space-between;
+}
+
+.pqv-figmenu {
+  justify-content: flex-end;
+  color: var(--pqv-muted);
+  font-weight: 600;
+}
+
+.pqv-figpop {
+  min-width: 210px;
+}
+
+.pqv-figlist {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 4px;
+  overflow: auto;
+}
+
+.pqv-figitem {
+  flex: none;
+  display: flex;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 5px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--pqv-fg);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pqv-figitem:hover:not(:disabled),
+.pqv-figitem:focus-visible {
+  background: var(--pqv-hover);
+  outline: none;
+}
+
+.pqv-figitem:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.pqv-figitem[aria-checked="true"] {
+  color: var(--pqv-accent);
+  font-weight: 600;
+}
+
+.pqv-figitem-val {
+  font-variant-numeric: tabular-nums;
+}
+
+.pqv-figpop .pqv-pop-foot {
+  margin-top: 0;
+}
+
 .pqv-cell {
   flex: none;
   padding: 0 8px;
@@ -1748,6 +2031,90 @@ select.pqv-input {
 }
 
 .pqv-export-msg:empty {
+  display: none;
+}
+
+/* ---- QR code --------------------------------------------------------------- */
+
+.pqv-qr {
+  max-width: calc(100% - 8px);
+}
+
+.pqv-qr:focus {
+  outline: none;
+}
+
+.pqv-qr-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 8px 12px 12px;
+  overflow: auto;
+}
+
+/* The codes keep their white margin on every theme: cameras need it. */
+.pqv-qr canvas {
+  flex: none;
+  align-self: center;
+  border-radius: 4px;
+  image-rendering: pixelated;
+}
+
+.pqv-qr-side {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  max-width: 340px;
+}
+
+.pqv-qr-wide .pqv-qr-body {
+  flex-direction: row;
+}
+
+.pqv-qr-wide canvas.pqv-qr-code {
+  align-self: flex-start;
+}
+
+.pqv-qr-wide .pqv-qr-side {
+  width: 230px;
+}
+
+.pqv-qr-about {
+  font-variant-numeric: tabular-nums;
+}
+
+.pqv-qr-moving,
+.pqv-qr-moving > span {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.pqv-qr-moving {
+  gap: 4px 10px;
+}
+
+.pqv-qr-foot {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--pqv-line);
+  color: var(--pqv-muted);
+  font-size: 12px;
+}
+
+.pqv-qr-wide .pqv-qr-foot {
+  flex-direction: column;
+}
+
+.pqv-qr-foot canvas.pqv-qr-opener {
+  align-self: flex-start;
+}
+
+.pqv-qr [hidden] {
   display: none;
 }
 
@@ -2328,6 +2695,26 @@ select.pqv-input {
   }
 }
 
+/* The Summary button is Σ, as at the foot of the table, where its word would
+   push the toolbar onto another row. */
+.pqv-short {
+  display: none;
+}
+
+@container pqv (max-width: 360px) or ((min-width: 760px) and (max-width: 980px)) {
+  .pqv-summarybtn > .pqv-long {
+    display: none;
+  }
+
+  .pqv-summarybtn > .pqv-short {
+    display: inline;
+  }
+
+  .pqv-toolbar > .pqv-searchgroup {
+    flex-basis: 180px;
+  }
+}
+
 @container pqv (max-width: 560px) {
   .pqv-header {
     flex-wrap: wrap;
@@ -2721,6 +3108,7 @@ select.pqv-input {
 }
 
 .pqv[data-font="serif"] .pqv-scroller,
+.pqv[data-font="serif"] .pqv-cross-table,
 .pqv[data-font="serif"] .pqv-pstats,
 .pqv[data-font="serif"] .pqv-pname,
 .pqv[data-font="serif"] .pqv-pop-name,
@@ -3699,6 +4087,245 @@ select.pqv-input {
   outline-offset: -2px;
 }
 
+.pqv-tabicon {
+  margin-right: 5px;
+}
+
+.pqv-tabicon svg {
+  vertical-align: -1.5px;
+}
+
+/* ---- cross-table: a tab of its own ---- */
+
+.pqv-cross-note {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--pqv-muted);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pqv-cross-pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.pqv-cross-pick .pqv-input {
+  flex: 0 1 auto;
+  width: auto;
+  min-width: 0;
+  max-width: 190px;
+  height: 28px;
+}
+
+.pqv-cross-word {
+  color: var(--pqv-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.pqv-cross-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  background: var(--pqv-bg);
+}
+
+.pqv-cross-msg {
+  padding: 36px 16px;
+  color: var(--pqv-muted);
+  text-align: center;
+}
+
+.pqv-cross-table {
+  --pqv-cross-hh: 26px;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: var(--pqv-table-fs);
+  font-variant-numeric: tabular-nums;
+}
+
+.pqv-cross-table th,
+.pqv-cross-table td {
+  box-sizing: border-box;
+  height: var(--pqv-row-h, 26px);
+  max-width: 280px;
+  padding: 0 10px;
+  overflow: hidden;
+  border-right: 1px solid var(--pqv-line);
+  border-bottom: 1px solid var(--pqv-line);
+  background: var(--pqv-bg);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pqv-cross-table td {
+  min-width: 76px;
+  text-align: right;
+  cursor: pointer;
+}
+
+/* header: the column's name over its values */
+.pqv-cross-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  height: var(--pqv-cross-hh);
+  padding: 0;
+  background: var(--pqv-head);
+  font-weight: 600;
+  vertical-align: bottom;
+}
+
+.pqv-cross-table thead .pqv-cross-group {
+  padding: 0 10px;
+  color: var(--pqv-muted);
+  text-align: left;
+  vertical-align: middle;
+}
+
+.pqv-cross-table .pqv-cross-labels th {
+  top: var(--pqv-cross-hh);
+}
+
+.pqv-cross-table thead tr:last-child th,
+.pqv-cross-table thead th[rowspan] {
+  border-bottom-color: var(--pqv-line-strong);
+}
+
+.pqv-cross-sort {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  width: 100%;
+  height: var(--pqv-cross-hh);
+  padding: 0 10px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.pqv-cross-sort.pqv-isna {
+  color: var(--pqv-muted);
+  font-style: italic;
+}
+
+.pqv-cross-sort > .pqv-cross-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pqv-cross-sort > :nth-child(2) {
+  color: var(--pqv-accent);
+  font-size: 9px;
+}
+
+.pqv-cross-side .pqv-cross-sort {
+  justify-content: flex-start;
+}
+
+.pqv-cross-sort:hover {
+  background: var(--pqv-hover);
+}
+
+/* row labels at the left, totals at the right and along the foot */
+.pqv-cross-table .pqv-cross-side {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  border-right-color: var(--pqv-line-strong);
+  text-align: left;
+}
+
+.pqv-cross-table tbody .pqv-cross-side {
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.pqv-cross-table .pqv-cross-total {
+  position: sticky;
+  right: 0;
+  z-index: 1;
+  border-left: 1px solid var(--pqv-line-strong);
+  background: var(--pqv-head);
+  font-weight: 600;
+}
+
+.pqv-cross-table tfoot th,
+.pqv-cross-table tfoot td {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  border-top: 1px solid var(--pqv-line-strong);
+  background: var(--pqv-head);
+  font-weight: 600;
+}
+
+.pqv-cross-table tfoot .pqv-cross-side,
+.pqv-cross-table tfoot .pqv-cross-total {
+  z-index: 2;
+}
+
+.pqv-cross-table thead .pqv-cross-side,
+.pqv-cross-table thead .pqv-cross-total {
+  z-index: 3;
+}
+
+/* two borders would meet: the row above the totals has none */
+.pqv-cross-table tbody tr:last-child > * {
+  border-bottom-color: transparent;
+}
+
+.pqv-cross-table tbody tr:hover > *,
+.pqv-cross-table tfoot td:hover {
+  background: var(--pqv-hover);
+}
+
+.pqv-cross-table tbody td:hover,
+.pqv-cross-table tbody .pqv-cross-side:hover {
+  color: var(--pqv-accent);
+  text-decoration: underline;
+}
+
+.pqv-cross-table .pqv-cross-none,
+.pqv-cross-table .pqv-cross-none:hover {
+  color: var(--pqv-muted);
+  text-decoration: none;
+  cursor: default;
+}
+
+.pqv-cross-table .pqv-cross-all {
+  cursor: default;
+}
+
+.pqv-cross-table :focus-visible {
+  outline: 2px solid var(--pqv-accent);
+  outline-offset: -2px;
+}
+
+.pqv-cross-foot {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  padding: 5px 12px;
+  border-top: 1px solid var(--pqv-line);
+  background: var(--pqv-head);
+  color: var(--pqv-muted);
+  font-size: 12px;
+}
+
+.pqv-cross-hint {
+  margin-left: auto;
+}
+
 /* messages at the foot of the viewer (above the tabs): reading a file, or why it failed */
 .pqv-toast {
   position: absolute;
@@ -3992,6 +4619,8 @@ select.pqv-input {
    Counts, the toolbar and the title band, with the tabs still last. */
 
 .pqv[data-controls="bottom"] > .pqv-body { order: 1; }
+.pqv[data-controls="bottom"] > .pqv-cross-body { order: 1; }
+.pqv[data-controls="bottom"] > .pqv-cross-foot { order: 2; }
 .pqv[data-controls="bottom"] > .pqv-querybar { order: 2; }
 .pqv[data-controls="bottom"] > .pqv-full { order: 3; }
 .pqv[data-controls="bottom"] > .pqv-counts { order: 4; }
